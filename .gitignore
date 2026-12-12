@@ -1,0 +1,36 @@
+# ==============================================================================
+# Argus-7 Git Ignore Rules
+# ==============================================================================
+
+# Credentials & Secrets (CRITICAL: Never commit real credentials)
+secrets.yaml
+*.secret
+*.key
+*.pem
+*.token
+
+# ESPHome Build & Cache Artifacts
+.esphome/
+.device-builder*
+.receiver_peers.json
+.offloader_pairings.json
+
+# Python Virtual Environments & Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+.mypy_cache/
+.venv/
+venv/
+ENV/
+*.egg-info/
+.pytest_cache/
+
+# Operating System & Editor Metadata
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
