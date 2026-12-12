@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Argus-7 Smart Hub firmware core configuration
 substitutions:
   device_name: argus-7

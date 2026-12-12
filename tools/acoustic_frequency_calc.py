@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Calculates electrical power limits and filter cutoffs for the NS4168 amplifier and speaker."""
 
 from __future__ import annotations

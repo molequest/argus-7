@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Example: merge the parts you need into your own automations.yaml.
 - id: argus_speaker_profile_tts_announcement
   alias: 'Music Assistant: Argus-7 DSP Profile Sync'

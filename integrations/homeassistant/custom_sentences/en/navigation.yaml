@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Sentences that switch between the home dashboard and the debug HUD (ArgusSwitchView)
 
 language: "en"

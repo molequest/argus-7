@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: GPL-3.0-or-later
 # I2S audio pipeline, MicroWakeWord, Assist voice pipeline, and album art
 
 # Wake word cutoff when quiet, and the most it can be raised to while media plays
