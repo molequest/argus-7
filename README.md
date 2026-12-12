@@ -63,4 +63,4 @@ You need Home Assistant with a voice pipeline, and Docker or ESPHome 2026.11 or 
 
 Copyright (C) 2026 Grisha Shapiro and Stani Saldana.
 
-Argus-7 is licensed under the [GNU General Public License v3.0](LICENSE) (`GPL-3.0-only`) and comes with no warranty. Bundled third-party files keep their own licenses, listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+Argus-7 is licensed under the [GNU General Public License](LICENSE), version 3 or, at your option, any later version (`GPL-3.0-or-later`). It comes with no warranty. Bundled third-party files keep their own licenses, listed in [THIRD_PARTY.md](THIRD_PARTY.md).

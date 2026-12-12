@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: GPL-3.0-or-later
 # UI and telemetry fonts (Inter, Comfortaa, Alfa Slab One, and CJK/Hangul glyphsets)
 - file: "gfonts://Inter@600"
   id: font_title

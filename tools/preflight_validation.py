@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Pre-flight check utility to validate ESPHome YAML syntax, hardware invariants, and reachability."""
 
 from __future__ import annotations

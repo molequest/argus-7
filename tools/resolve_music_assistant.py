@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Resolves voice queries to Music Assistant tracks, artists, albums, and playlists."""
 
 from __future__ import annotations

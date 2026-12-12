@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: GPL-3.0-or-later
 # User configuration substitutions for room names, entity IDs, and radar bounds.
 
 # Screen orientation in degrees: 0 is the panel's native way up, 180 turns the whole UI upside down

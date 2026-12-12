@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: GPL-3.0-or-later
 resolve_music_speaker:
   alias: "Resolve Music Speaker"
   description: "Single source of truth for speaker aliases, active satellite detection, and active player fallback"
