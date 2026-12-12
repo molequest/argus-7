@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: GPL-3.0-only
+language: "en"
+intents:
+  HassTurnOn:
+    data:
+      # Whole-house lighting ("turn on all the lights", "all lights on", "whole house lights on")
+      - sentences:
+          - "turn on all [the] lights [everywhere|in [the] house|in [the] whole house]"
+          - "turn all [the] lights on [everywhere|in [the] house|in [the] whole house]"
+          - "all [the] lights on [everywhere|in [the] house|in [the] whole house]"
+          - "turn on [all] [the] (whole house|house) [lights|light]"
+          - "turn [all] [the] (whole house|house) [lights|light] on"
+          - "[the] (whole house|house) lights on"
+          - "turn on [all] [the] (light|lights) in [the] (whole house|house)"
+          - "turn [all] [the] (light|lights) in [the] (whole house|house) on"
+          - "(light|lights) on (everywhere|in [the] whole house|in [the] house)"
+        slots:
+          name: "Whole House Lights"
+          domain: light
+
+      # Front-half and back-half lighting zones
+      - sentences:
+          - "turn on [the] front half [lights]"
+          - "turn [the] front half [lights] on"
+          - "[the] front half [lights] on"
+          - "turn on [the] lights in [the] front half"
+        slots:
+          name: "Front Half Lights"
+          domain: light
+
+      - sentences:
+          - "turn on [the] back half [lights]"
+          - "turn [the] back half [lights] on"
+          - "[the] back half [lights] on"
+          - "turn on [the] lights in [the] back half"
+        slots:
+          name: "Back Half Lights"
+          domain: light
+
+      # Short area-only commands ("turn on dining room", "turn the mudroom on")
+      - sentences:
+          - "(turn|switch) on [the] {area}"
+          - "(turn|switch) [the] {area} on"
+        slots:
+          domain: light
+
+  HassTurnOff:
+    data:
+      # Whole-house lighting ("turn off all the lights", "all lights off", "whole house lights off")
+      - sentences:
+          - "turn off all [the] lights [everywhere|in [the] house|in [the] whole house]"
+          - "turn all [the] lights off [everywhere|in [the] house|in [the] whole house]"
+          - "all [the] lights off [everywhere|in [the] house|in [the] whole house]"
+          - "turn off [all] [the] (whole house|house) [lights|light]"
+          - "turn [all] [the] (whole house|house) [lights|light] off"
+          - "[the] (whole house|house) lights off"
+          - "turn off [all] [the] (light|lights) in [the] (whole house|house)"
+          - "turn [all] [the] (light|lights) in [the] (whole house|house) off"
+          - "(light|lights) off (everywhere|in [the] whole house|in [the] house)"
+        slots:
+          name: "Whole House Lights"
+          domain: light
+
+      # Front-half and back-half lighting zones
+      - sentences:
+          - "turn off [the] front half [lights]"
+          - "turn [the] front half [lights] off"
+          - "[the] front half [lights] off"
+          - "turn off [the] lights in [the] front half"
+        slots:
+          name: "Front Half Lights"
+          domain: light
+
+      - sentences:
+          - "turn off [the] back half [lights]"
+          - "turn [the] back half [lights] off"
+          - "[the] back half [lights] off"
+          - "turn off [the] lights in [the] back half"
+        slots:
+          name: "Back Half Lights"
+          domain: light
+
+      # Short area-only commands ("turn off dining room", "turn the mudroom off")
+      - sentences:
+          - "(turn|switch) off [the] {area}"
+          - "(turn|switch) [the] {area} off"
+        slots:
+          domain: light

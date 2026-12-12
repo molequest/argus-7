@@ -1,0 +1,53 @@
+{
+  "$schema": "https://music-assistant.io/schemas/dsp_profile_v1.json",
+  "profile_name": "Argus-7 CQRobot 3W 8-Ohm Enclosed Cavity Tuning",
+  "hardware_target": "CrowPanel 7.0 Advance V1.4 / NS4168 Class-D / CQRobot 3W 8-Ohm",
+  "created_by": "Argus-7 contributors",
+  "notes": "Acoustic calibration enforcing sub-300Hz roll-off to avoid cavity back-pressure resonance and limiting maximum continuous gain to 80% to eliminate 5V rail-to-rail Class-D clipping.",
+  "dsp_chain": [
+    {
+      "stage": "high_pass_filter",
+      "enabled": true,
+      "type": "butterworth_2nd_order",
+      "cutoff_frequency_hz": 300.0,
+      "q_factor": 0.7071,
+      "description": "Steep 12 dB/octave high-pass filter eliminating sub-bass frequencies below the 450Hz resonant cavity design point."
+    },
+    {
+      "stage": "parametric_equalizer",
+      "enabled": true,
+      "bands": [
+        {
+          "filter_type": "peak",
+          "center_frequency_hz": 450.0,
+          "gain_db": -2.5,
+          "q_factor": 1.4,
+          "description": "Notches out primary enclosed plastic cavity Helmholtz resonance to eliminate hollow boxy coloration."
+        },
+        {
+          "filter_type": "peak",
+          "center_frequency_hz": 2800.0,
+          "gain_db": 1.5,
+          "q_factor": 1.0,
+          "description": "Slight presence boost across critical speech consonant intelligibility frequencies."
+        }
+      ]
+    },
+    {
+      "stage": "volume_normalization",
+      "enabled": true,
+      "target_loudness_lufs": -16.0,
+      "measurement_window_ms": 500,
+      "description": "Normalizes incoming stream loudness to prevent sudden loud passages from exceeding amplifier linear range."
+    },
+    {
+      "stage": "hard_limiter",
+      "enabled": true,
+      "threshold_dbfs": -3.0,
+      "ceiling_dbfs": -2.0,
+      "attack_time_ms": 1.5,
+      "release_time_ms": 50.0,
+      "description": "Peak brickwall limiter guaranteeing that peak signal voltages remain strictly below the 4.75V Class-D saturation threshold."
+    }
+  ]
+}

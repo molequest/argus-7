@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Sentences that switch between the home dashboard and the debug HUD (ArgusSwitchView)
+
+language: "en"
+intents:
+  ArgusSwitchView:
+    data:
+      - sentences:
+          - "switch to [the] debug [screen|hud|dashboard]"
+          - "show [the] debug [screen|hud|dashboard]"
+          - "switch to [the] engineering [hud|telemetry|screen]"
+          - "show [the] engineering [hud|telemetry|screen]"
+          - "open [the] debug [screen|hud]"
+          - "open [the] engineering [hud|telemetry|screen]"
+          - "show telemetry"
+          - "display telemetry"
+        slots:
+          target_view: "debug"
+      - sentences:
+          - "switch to [the] home [screen|dashboard]"
+          - "show [the] home [screen|dashboard]"
+          - "open [the] home [screen|dashboard]"
+          - "switch to [the] main [screen|dashboard]"
+          - "show [the] main [screen|dashboard]"
+          - "open [the] main [screen|dashboard]"
+          - "exit debug [screen|hud|mode]"
+          - "close debug [screen|hud|mode]"
+        slots:
+          target_view: "home"

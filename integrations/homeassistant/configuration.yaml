@@ -1,0 +1,312 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Home Assistant core config and Assist intent scripts
+# Example: merge the parts you need into your own configuration.yaml.
+homeassistant:
+  packages: !include_dir_named packages
+
+default_config:
+
+frontend:
+  themes: !include_dir_merge_named themes
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+alexa:
+  smart_home:
+recorder:
+  db_url: !secret recorder_db_url
+  purge_keep_days: 14
+
+input_boolean:
+  temp_unit_fahrenheit_voice_pe:
+    name: "Voice PE Temp Unit Fahrenheit"
+    icon: mdi:temperature-fahrenheit
+  temp_unit_fahrenheit_kitchen_satellite:
+    name: "Kitchen Satellite Temp Unit Fahrenheit"
+    icon: mdi:temperature-fahrenheit
+  temperature_unit_fahrenheit:
+    name: "Global Fallback Temp Unit Fahrenheit"
+    icon: mdi:temperature-fahrenheit
+
+intent_script:
+  ArgusSwitchView:
+    speech:
+      text: >-
+        {% if target_view == 'debug' %}
+          Switching to engineering telemetry HUD.
+        {% else %}
+          Switching to home dashboard.
+        {% endif %}
+    action:
+      - action: >-
+          {% if target_view == 'debug' %}
+            esphome.argus_7_show_debug_hud
+          {% else %}
+            esphome.argus_7_show_home_dashboard
+          {% endif %}
+
+  PlayMusic:
+    speech:
+      text: >-
+        {% if action_response is defined and action_response and action_response.message is defined and action_response.message %}
+          {{ action_response.message }}
+        {% else %}
+          Now playing {{ ('snow ' ~ query) if (homophone_snow is defined and homophone_snow) else query }}.
+        {% endif %}
+    action:
+      - action: script.play_music
+        response_variable: play_res
+        data:
+          query: >-
+            {% if homophone_snow is defined and homophone_snow %}
+              snow {{ query }}
+            {% else %}
+              {{ query }}
+            {% endif %}
+          mode: "play"
+          media_type: "{{ media_type | default('') }}"
+          speaker: "{{ speaker | default('') }}"
+          from_assist: true
+      - stop: "Done"
+        response_variable: play_res
+
+  ShuffleMusic:
+    speech:
+      text: >-
+        {% if action_response is defined and action_response and action_response.message is defined and action_response.message %}
+          {{ action_response.message }}
+        {% else %}
+          Now shuffling {{ ('snow ' ~ query) if (homophone_snow is defined and homophone_snow) else query }}.
+        {% endif %}
+    action:
+      - action: script.play_music
+        response_variable: play_res
+        data:
+          query: >-
+            {% if homophone_snow is defined and homophone_snow %}
+              snow {{ query }}
+            {% else %}
+              {{ query }}
+            {% endif %}
+          mode: "shuffle"
+          media_type: "{{ media_type | default('') }}"
+          speaker: "{{ speaker | default('') }}"
+          from_assist: true
+      - stop: "Done"
+        response_variable: play_res
+
+  ControlMusic:
+    speech:
+      text: "[CHIME]"
+    action:
+      - action: script.control_music
+        continue_on_error: true
+        data:
+          command: "{{ command }}"
+          volume_level: >-
+            {% set spk = (speaker | default('', true) | lower | trim) %}
+            {% set is_party = is_state('select.living_room_argus_7_speaker_profile', 'Party / Hi-Fi (4Ω)') and (spk == '' or 'argus' in spk or 'living' in spk) %}
+            {% set max_cap = 85 if is_party else 100 %}
+            {{ [([volume_level | default(60) | float, 0] | max), max_cap] | min | int }}
+          speaker: "{{ speaker | default('') }}"
+
+  WhatsPlaying:
+    action:
+      - action: script.resolve_music_speaker
+        data:
+          speaker: "{{ speaker | default('') }}"
+          mode: "status"
+        response_variable: spk_res
+      - stop: "Done"
+        response_variable: spk_res
+    speech:
+      text: >-
+        {% set target_entity = action_response.entity_id if (action_response is defined and action_response and 'entity_id' in action_response) else 'media_player.argus_7_media_player' %}
+        {% set title = state_attr(target_entity, 'media_title') %}
+        {% set artist = state_attr(target_entity, 'media_artist') %}
+        {% if title and artist %}
+          This is {{ title }} by {{ artist }}.
+        {% elif title %}
+          This is {{ title }}.
+        {% else %}
+          Nothing is currently playing.
+        {% endif %}
+
+  TransferMusic:
+    action:
+      - action: script.resolve_music_speaker
+        data:
+          speaker: "{{ speaker | default('') }}"
+          mode: "transfer"
+        response_variable: spk_res
+      - if:
+          - condition: template
+            value_template: "{{ spk_res.any_playing }}"
+        then:
+          - action: music_assistant.transfer_queue
+            target:
+              entity_id: "{{ spk_res.entity_id }}"
+            data:
+              auto_play: true
+      - stop: "Done"
+        response_variable: spk_res
+    speech:
+      text: >-
+        {% if not (action_response is defined and action_response and action_response.any_playing) %}
+          No music is currently playing to transfer.
+        {% else %}
+          Transferring music to {{ action_response.label }}.
+        {% endif %}
+
+  GetWeather:
+    action:
+      - action: weather.get_forecasts
+        target:
+          entity_id: weather.home
+        data:
+          type: twice_daily
+        response_variable: fc_data
+      - stop: "Done"
+        response_variable: fc_data
+    speech:
+      text: >-
+        {% set cond = states('weather.home') %}
+        {% set cond_clean = 'clear' if cond in ['unavailable', 'unknown', ''] else cond | replace('partlycloudy', 'partly cloudy') | replace('_', ' ') | replace('-', ' ') %}
+        {% set raw_temp = state_attr('weather.home', 'temperature') %}
+        {% set temp_c = (raw_temp | float(0)) if raw_temp is not none else 0 %}
+        {% set nabu = states.assist_satellite.voice_pe_assist_satellite %}
+        {% if nabu is not none and nabu.state in ['listening', 'processing', 'responding'] %}
+          {% set is_f = is_state('input_boolean.temp_unit_fahrenheit_voice_pe', 'on') %}
+        {% else %}
+          {% set is_f = is_state('select.living_room_argus_7_temperature_unit', 'Fahrenheit (°F)') %}
+        {% endif %}
+        {% set temp_raw = ((temp_c * 9/5) + 32) | round(1) if is_f else temp_c | round(1) %}
+        {% set temp = temp_raw | int if (temp_raw == temp_raw | int) else temp_raw %}
+        {% set unit = 'Fahrenheit' if is_f else 'Celsius' %}
+        {% set hum = states('sensor.outdoor_humidity') | int(0) %}
+        {% set forecast = action_response['weather.home'].forecast[0] if (action_response is defined and action_response and 'weather.home' in action_response and action_response['weather.home'].forecast) else none %}
+        {% if forecast is not none %}
+          {% set fc_cond = forecast.condition | replace('partlycloudy', 'partly cloudy') | replace('_', ' ') | replace('-', ' ') %}
+          {% set fc_temp_c = forecast.temperature | float(0) %}
+          {% set fc_temp_raw = ((fc_temp_c * 9/5) + 32) | round(0) if is_f else fc_temp_c | round(0) %}
+          {% set fc_temp = fc_temp_raw | int %}
+          It is currently {{ cond_clean }} and {{ temp }} degrees {{ unit }} with {{ hum }}% humidity. Today will be {{ fc_cond }} with a high near {{ fc_temp }} degrees.
+        {% else %}
+          It is currently {{ cond_clean }} and {{ temp }} degrees {{ unit }} with {{ hum }}% humidity.
+        {% endif %}
+
+  SetTemperatureUnit:
+    speech:
+      text: >-
+        {% set req_unit = (unit | default('') | lower | trim) %}
+        {% set nabu = states.assist_satellite.voice_pe_assist_satellite %}
+        {% if nabu is not none and nabu.state in ['listening', 'processing', 'responding'] %}
+          {% set current_is_f = is_state('input_boolean.temp_unit_fahrenheit_voice_pe', 'on') %}
+        {% else %}
+          {% set current_is_f = is_state('select.living_room_argus_7_temperature_unit', 'Fahrenheit (°F)') %}
+        {% endif %}
+        {% if req_unit in ['fahrenheit', 'f'] %}
+          Temperature unit set to Fahrenheit.
+        {% elif req_unit in ['celsius', 'c', 'centigrade'] %}
+          Temperature unit set to Celsius.
+        {% else %}
+          {% set next_unit = 'Celsius' if current_is_f else 'Fahrenheit' %}
+          Temperature unit switched to {{ next_unit }}.
+        {% endif %}
+    action:
+      - variables:
+          target_info: >-
+            {% set nabu = states.assist_satellite.voice_pe_assist_satellite %}
+            {% if nabu is not none and nabu.state in ['listening', 'processing', 'responding'] %}
+              input_boolean.temp_unit_fahrenheit_voice_pe
+            {% else %}
+              select.living_room_argus_7_temperature_unit
+            {% endif %}
+          current_is_f: >-
+            {% if target_info.startswith('select.') %}
+              {{ is_state(target_info, 'Fahrenheit (°F)') }}
+            {% else %}
+              {{ is_state(target_info, 'on') }}
+            {% endif %}
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: "{{ (unit | default('') | lower | trim) in ['fahrenheit', 'f'] }}"
+            sequence:
+              - choose:
+                  - conditions:
+                      - condition: template
+                        value_template: "{{ target_info.startswith('select.') }}"
+                    sequence:
+                      - action: select.select_option
+                        target:
+                          entity_id: "{{ target_info }}"
+                        data:
+                          option: "Fahrenheit (°F)"
+                default:
+                  - action: >-
+                      {{ 'switch.turn_on' if target_info.startswith('switch.') else 'input_boolean.turn_on' }}
+                    target:
+                      entity_id: "{{ target_info }}"
+          - conditions:
+              - condition: template
+                value_template: "{{ (unit | default('') | lower | trim) in ['celsius', 'c', 'centigrade'] }}"
+            sequence:
+              - choose:
+                  - conditions:
+                      - condition: template
+                        value_template: "{{ target_info.startswith('select.') }}"
+                    sequence:
+                      - action: select.select_option
+                        target:
+                          entity_id: "{{ target_info }}"
+                        data:
+                          option: "Celsius (°C)"
+                default:
+                  - action: >-
+                      {{ 'switch.turn_off' if target_info.startswith('switch.') else 'input_boolean.turn_off' }}
+                    target:
+                      entity_id: "{{ target_info }}"
+        default:
+          - choose:
+              - conditions:
+                  - condition: template
+                    value_template: "{{ target_info.startswith('select.') }}"
+                sequence:
+                  - action: select.select_option
+                    target:
+                      entity_id: "{{ target_info }}"
+                    data:
+                      option: "{{ 'Celsius (°C)' if current_is_f else 'Fahrenheit (°F)' }}"
+            default:
+              - action: >-
+                  {{ 'switch.toggle' if target_info.startswith('switch.') else 'input_boolean.toggle' }}
+                target:
+                  entity_id: "{{ target_info }}"
+
+  HubCapabilities:
+    speech:
+      text: >-
+        I am Argus-7, a multimodal smart hub with mmWave presence detection, climate and ambient light sensing, and dual-profile audio streaming.
+
+  HubVoiceHelp:
+    speech:
+      text: >-
+        You can ask me to play or shuffle music, control playback, check the weather, toggle temperature units, or switch speaker profiles.
+
+  HubSensorHelp:
+    speech:
+      text: >-
+        I monitor indoor temperature and humidity with an AHT20 sensor, measure ambient light with a TSL2591, and detect occupancy with mmWave radar.
+
+  HubCastingHelp:
+    speech:
+      text: >-
+        You can stream audio via Apple AirPlay, Spotify Connect, DLNA, or by selecting Argus-7 in Music Assistant.
+
+# Shell Commands for Hardware & Subsystem Synchronization
+shell_command:
+  set_argus_mass_dsp: "python3 /config/scripts/sync_mass_dsp.py {{ mode }}"
+  resolve_mass_music: "python3 /config/scripts/resolve_music_assistant.py --query '{{ query | replace(\"'\", \"'\\\\''\") }}' --speaker '{{ speaker }}' --mode '{{ mode }}' {% if media_type is defined and media_type not in ['', 'auto', 'none', 'null'] %}--media-type '{{ media_type }}'{% endif %} {% if dry_run is defined and dry_run %}--dry-run{% endif %}"
+  sync_mass_catalog: "python3 /config/scripts/resolve_music_assistant.py --sync-cache"

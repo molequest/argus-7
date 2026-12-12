@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Example: merge the parts you need into your own automations.yaml.
+- id: argus_speaker_profile_tts_announcement
+  alias: 'Music Assistant: Argus-7 DSP Profile Sync'
+  description: Synchronize Music Assistant DSP filter profiles when Argus-7 speaker profile is selected
+  triggers:
+  - trigger: state
+    entity_id:
+    - select.living_room_argus_7_speaker_profile
+  - trigger: homeassistant
+    event: start
+  actions:
+  - action: shell_command.set_argus_mass_dsp
+    continue_on_error: true
+    data:
+      mode: >-
+        {% if is_state('select.living_room_argus_7_speaker_profile', 'Party / Hi-Fi (4Ω)') %}
+          party
+        {% else %}
+          business
+        {% endif %}
+  mode: restart
+
+- id: sync_music_assistant_catalog_cache
+  alias: 'Music Assistant: Sync Local Catalog Cache'
+  description: Periodically refresh local in-memory catalog cache for playlists and artists
+  triggers:
+  - trigger: homeassistant
+    event: start
+  - trigger: time_pattern
+    hours: "/4"
+  conditions: []
+  actions:
+  - action: shell_command.sync_mass_catalog
+    continue_on_error: true
+  mode: single
