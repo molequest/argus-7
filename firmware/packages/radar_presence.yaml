@@ -1,0 +1,431 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# HLK-LD2450 24 GHz mmWave radar, occupancy guards, and screen wake/sleep logic
+
+ld2450:
+  id: ld2450_hub
+  uart_id: uart_radar
+  # The driver flags the link lost after 10 s without a valid frame (it ignores its own restart silence)
+  link_timeout: 10s
+  on_data:
+    - lambda: "if (!id(g_radar_online)) id(g_radar_online) = true;"
+
+sensor:
+  - platform: ld2450
+    ld2450_id: ld2450_hub
+    target_count:
+      name: "People Detected"
+      icon: "mdi:account-multiple"
+      id: radar_target_count
+      accuracy_decimals: 0
+      filters:
+        - delta: 1.0
+        - throttle: 2s
+    still_target_count:
+      name: "Radar Still Target Count"
+      id: radar_still_target_count
+      accuracy_decimals: 0
+      disabled_by_default: true
+      internal: true
+    moving_target_count:
+      name: "Radar Moving Target Count"
+      id: radar_moving_target_count
+      accuracy_decimals: 0
+      disabled_by_default: true
+      internal: true
+    target_1:
+      x: { name: "Target 1 X", id: radar_t1_x, internal: true }
+      y: { name: "Target 1 Y", id: radar_t1_y, internal: true }
+      speed: { name: "Target 1 Speed", id: radar_t1_speed, internal: true }
+      distance: { name: "Target 1 Distance", id: radar_t1_dist, internal: true }
+    target_2:
+      x: { name: "Target 2 X", id: radar_t2_x, internal: true }
+      y: { name: "Target 2 Y", id: radar_t2_y, internal: true }
+      speed: { name: "Target 2 Speed", id: radar_t2_speed, internal: true }
+      distance: { name: "Target 2 Distance", id: radar_t2_dist, internal: true }
+    target_3:
+      x: { name: "Target 3 X", id: radar_t3_x, internal: true }
+      y: { name: "Target 3 Y", id: radar_t3_y, internal: true }
+      speed: { name: "Target 3 Speed", id: radar_t3_speed, internal: true }
+      distance: { name: "Target 3 Distance", id: radar_t3_dist, internal: true }
+
+binary_sensor:
+  - platform: ld2450
+    ld2450_id: ld2450_hub
+    has_target:
+      name: "Radar Raw Presence"
+      id: radar_raw_occ
+      internal: true
+      filters: []
+
+    has_moving_target:
+      name: "Motion"
+      id: radar_mov
+      device_class: motion
+      filters:
+        - delayed_on: 500ms
+        - delayed_off: 5s
+      on_press:
+        - script.stop: still_dim_timer
+        - if:
+            condition:
+              and:
+                - lambda: "return !id(is_system_off) && id(is_extra_dim);"
+                - light.is_on: display_backlight
+            then:
+              - script.execute: wake_screen
+      on_release:
+        - if:
+            condition:
+              binary_sensor.is_on: radar_occ
+            then:
+              - script.execute: still_dim_timer
+
+  # Close-proximity interaction envelope (< 1.0 m)
+  - platform: template
+    name: "Close Presence"
+    id: radar_close_interaction
+    device_class: occupancy
+    filters:
+      - delayed_on: 500ms
+      - delayed_off: 5s
+    lambda: |-
+      static uint32_t s_last_eval_ci = 0;
+      const uint32_t now = millis();
+      if (s_last_eval_ci != 0 && now - s_last_eval_ci < 200U) return {};
+      s_last_eval_ci = now;
+      if (!id(g_radar_online)) return false;
+
+      esphome::sensor::Sensor *dists[3] = {id(radar_t1_dist), id(radar_t2_dist), id(radar_t3_dist)};
+      for (esphome::sensor::Sensor *s : dists) {
+        if (s != nullptr && s->has_state() && !std::isnan(s->state) && s->state > 0.0f && s->state <= 1000.0f) {
+          return true;
+        }
+      }
+      return false;
+    on_press:
+      - if:
+          condition:
+            and:
+              - lambda: "return !id(is_system_off);"
+              - or:
+                  - light.is_off: display_backlight
+                  - lambda: "return id(is_extra_dim);"
+          then:
+            - script.stop: screen_sleep_timer
+            - script.stop: still_dim_timer
+            - script.execute: wake_screen
+
+  - platform: template
+    name: "Occupancy"
+    id: radar_occ
+    device_class: occupancy
+    trigger_on_initial_state: true
+    filters:
+      - delayed_on: 800ms
+      - delayed_off: 10s
+    lambda: |-
+      static uint32_t s_last_eval_occ = 0;
+      const uint32_t now = millis();
+      if (s_last_eval_occ != 0 && now - s_last_eval_occ < 200U) return {};
+      s_last_eval_occ = now;
+      if (!id(g_radar_online)) return false;
+      return id(radar_raw_occ).state || id(radar_close_interaction).state;
+    on_state:
+      - if:
+          condition:
+            and:
+              - light.is_on: display_backlight
+              - lambda: "return !id(is_system_off) && id(page_hud)->is_showing();"
+          then:
+            - lambda: |-
+                const bool occupied = x;
+                const bool close = id(radar_close_interaction).state;
+                const char *txt = !occupied ? "Presence: CLEAR"
+                    : (close ? "Presence: DETECTED [INTERACT]" : "Presence: DETECTED [FAR]");
+                const uint32_t col = close ? 0x00D1FFU : (occupied ? 0x00FF88U : 0xFF5555U);
+                argus::set_label(id(lbl_occ), txt, col);
+    on_press:
+      - if:
+          condition:
+            lambda: "return !id(is_system_off);"
+          then:
+            - script.stop: screen_sleep_timer
+            - if:
+                condition:
+                  and:
+                    - or:
+                        - light.is_off: display_backlight
+                        - lambda: "return id(is_extra_dim);"
+                    - lambda: "return id(g_smoothed_lux) >= 1.5f || id(radar_close_interaction).state;"
+                then:
+                  - script.execute: wake_screen
+    on_release:
+      - if:
+          condition:
+            lambda: "return !id(is_system_off);"
+          then:
+            - script.stop: still_dim_timer
+            - script.execute: screen_sleep_timer
+
+select:
+  - platform: template
+    name: "Screen Sleep Delay"
+    id: sel_screen_sleep_delay
+    icon: "mdi:timer-sand"
+    entity_category: config
+    options: ["15s", "30s", "1m", "2m", "5m", "Never"]
+    initial_option: "15s"
+    optimistic: true
+    restore_value: true
+    # on_value runs after the new option is stored, so screen_sleep_timer reads the new delay
+    on_value:
+      - lambda: |-
+          if (!id(g_boot_completed)) return;
+          const std::string opt = x;
+          if (id(lbl_radar_timeout) != nullptr) {
+            const float radar_timeout_s = id(radar_timeout_num).has_state() ? id(radar_timeout_num).state : 30.0f;
+            lv_label_set_text_fmt(id(lbl_radar_timeout), "Timeout: %.0fs | Sleep: %s", radar_timeout_s, opt.c_str());
+          }
+          if (opt == "Never") {
+            id(screen_sleep_timer).stop();
+            id(wake_screen).execute();
+          } else if (!id(radar_occ).state) {
+            id(screen_sleep_timer).execute();
+          }
+
+number:
+  - platform: ld2450
+    ld2450_id: ld2450_hub
+    presence_timeout:
+      id: radar_timeout_num
+      name: "Radar Presence Timeout"
+      entity_category: config
+      on_value:
+        - lambda: |-
+            if (id(lbl_radar_timeout) != nullptr) {
+              const std::string sleep_opt = std::string(id(sel_screen_sleep_delay).current_option());
+              lv_label_set_text_fmt(id(lbl_radar_timeout), "Timeout: %.0fs | Sleep: %s", x, sleep_opt.c_str());
+            }
+
+switch:
+  - platform: ld2450
+    ld2450_id: ld2450_hub
+    bluetooth:
+      name: "Radar Bluetooth"
+      id: sw_radar_bluetooth
+      internal: true
+      disabled_by_default: true
+      on_turn_on:
+        - script.execute: update_radar_mode_display
+      on_turn_off:
+        - script.execute: update_radar_mode_display
+    multi_target:
+      name: "Radar Multi-Target Tracking"
+      id: sw_radar_multi_target
+      internal: true
+      restore_mode: ALWAYS_ON
+      on_turn_on:
+        - script.execute: script_set_radar_multi_target
+        - script.execute: update_radar_mode_display
+      on_turn_off:
+        - script.execute: update_radar_mode_display
+
+button:
+  - platform: ld2450
+    ld2450_id: ld2450_hub
+    restart:
+      name: "Restart Radar"
+      id: btn_radar_restart
+      entity_category: diagnostic
+      disabled_by_default: true
+      internal: true
+
+interval:
+  # Acts on the driver's link state: fail safe to unoccupied, retry a radar restart every 60 s, show the HUD fault
+  - interval: 1s
+    then:
+      - lambda: |-
+          const uint32_t now = millis();
+          // The driver sets this warning when the link is lost and clears it on the next valid frame
+          const bool timed_out = id(ld2450_hub).status_has_warning();
+
+          static bool s_mt_retried = false;
+          if (!s_mt_retried && id(g_radar_online) && !id(sw_radar_multi_target).state && (now > 30000U)) {
+            s_mt_retried = true;
+            id(script_set_radar_multi_target)->execute();
+          }
+
+          static uint32_t s_last_radar_recovery = 0U;
+          static bool s_hud_fault_shown = false;
+          if (timed_out) {
+            if (id(g_radar_online)) {
+              id(g_radar_online) = false;
+              ESP_LOGW("radar", "LD2450 link lost. Failing safe to unoccupied.");
+              id(radar_occ).publish_state(false);
+              id(radar_mov).publish_state(false);
+              id(uart_radar).flush();
+            }
+            if (now - s_last_radar_recovery > 60000U) {
+              s_last_radar_recovery = now;
+              ESP_LOGW("radar", "Attempting automated LD2450 radar recovery restart.");
+              id(btn_radar_restart).press();
+            }
+            if (id(page_hud)->is_showing() && !s_hud_fault_shown) {
+              s_hud_fault_shown = true;
+              argus::set_label(id(lbl_occ), "Presence: OFFLINE (FAULT)", 0xFF4444U);
+              if (id(lbl_radar_targets) != nullptr) lv_label_set_text(id(lbl_radar_targets), "Targets: OFFLINE");
+              if (id(lbl_radar_t1) != nullptr) lv_label_set_text(id(lbl_radar_t1), "T1: NO SIGNAL");
+              if (id(lbl_radar_t2) != nullptr) lv_label_set_text(id(lbl_radar_t2), "T2: NO SIGNAL");
+              if (id(lbl_radar_t3) != nullptr) lv_label_set_text(id(lbl_radar_t3), "T3: NO SIGNAL");
+            }
+          } else {
+            s_hud_fault_shown = false;
+          }
+
+script:
+  - id: still_dim_timer
+    mode: restart
+    then:
+      - delay: 60s
+      - if:
+          condition:
+            and:
+              - switch.is_on: sw_auto_brightness
+              - binary_sensor.is_on: radar_occ
+              - binary_sensor.is_off: radar_mov
+              - binary_sensor.is_off: radar_close_interaction
+              - light.is_on: display_backlight
+              - not: voice_assistant.is_running
+              - lambda: |-
+                  return !id(is_system_off) &&
+                         id(display_backlight).current_values.get_brightness() > 0.15f &&
+                         id(g_auto_brightness_target) > 0.15f;
+          then:
+            - globals.set:
+                id: is_extra_dim
+                value: 'true'
+            - lambda: "id(g_internal_backlight_adjustment) = true;"
+            - light.turn_on:
+                id: display_backlight
+                brightness: 15%
+
+  - id: screen_sleep_timer
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: 'return id(sel_screen_sleep_delay).current_option() != "Never";'
+          then:
+            - delay: !lambda |-
+                const std::string opt = std::string(id(sel_screen_sleep_delay).current_option());
+                if (opt == "30s") return 30000;
+                if (opt == "1m") return 60000;
+                if (opt == "2m") return 120000;
+                if (opt == "5m") return 300000;
+                return 15000;
+            - if:
+                condition:
+                  and:
+                    - lambda: 'return id(sel_screen_sleep_delay).current_option() != "Never";'
+                    - binary_sensor.is_off: radar_occ
+                    - not: voice_assistant.is_running
+                then:
+                  - light.turn_off: display_backlight
+                  - lvgl.pause:
+                  - script.execute: script_amp_standby
+                  - lambda: "argus::stc8_write(id(bus_a), 247U);"
+
+  - id: wake_screen
+    mode: restart
+    then:
+      - globals.set:
+          id: is_extra_dim
+          value: 'false'
+      - lvgl.resume:
+      - script.execute: script_refresh_time_ui
+      - lambda: "id(g_internal_backlight_adjustment) = true;"
+      - light.turn_on:
+          id: display_backlight
+          transition_length: 0s
+          brightness: !lambda |-
+            if (!id(sw_auto_brightness).state) return 1.00f;
+            const float target_b = argus::lux_to_brightness(id(g_smoothed_lux), id(g_lux_fail_count));
+            id(g_auto_brightness_target) = target_b;
+            return target_b;
+      - if:
+          condition:
+            and:
+              - switch.is_on: sw_wake_word
+              - api.connected:
+              - not: voice_assistant.is_running
+          then:
+            - script.execute: script_rearm_wake_word
+            - script.execute: script_va_set_idle_ui
+      - script.execute: update_media_display
+      - script.execute: script_refresh_temp_ui
+      - if:
+          condition:
+            lambda: "return id(page_hud)->is_showing();"
+          then:
+            - script.execute: refresh_hud_telemetry
+            - script.execute: update_audio_display
+            - script.execute: update_hud_live_diagnostics
+      - if:
+          condition:
+            and:
+              - binary_sensor.is_on: radar_occ
+              - binary_sensor.is_off: radar_mov
+              - binary_sensor.is_off: radar_close_interaction
+          then:
+            - script.execute: still_dim_timer
+
+  - id: update_radar_mode_display
+    mode: restart
+    then:
+      - if:
+          condition:
+            and:
+              - light.is_on: display_backlight
+              - lambda: "return !id(is_system_off) && id(page_hud)->is_showing();"
+          then:
+            - lvgl.label.update:
+                id: lbl_radar_mode
+                text: !lambda |-
+                  return str_sprintf("Mode: %s | BLE: %s",
+                      id(sw_radar_multi_target).state ? "Multi-Target" : "Single-Target",
+                      id(sw_radar_bluetooth).state ? "ON" : "OFF");
+
+  - id: script_set_radar_multi_target
+    mode: restart
+    then:
+      - lambda: |-
+          ESP_LOGI("radar", "Configuring HLK-LD2450 multi-target mode and zone 1...");
+          const uint8_t cmd_enable[] = {0xFD, 0xFC, 0xFB, 0xFA, 0x04, 0x00, 0xFF, 0x00, 0x01, 0x00, 0x04, 0x03, 0x02, 0x01};
+          id(uart_radar).write_array(cmd_enable, sizeof(cmd_enable));
+      - delay: 150ms
+      - lambda: |-
+          const uint8_t cmd_mt[] = {0xFD, 0xFC, 0xFB, 0xFA, 0x02, 0x00, 0x90, 0x00, 0x04, 0x03, 0x02, 0x01};
+          id(uart_radar).write_array(cmd_mt, sizeof(cmd_mt));
+      - delay: 150ms
+      - lambda: |-
+          const int16_t z_params[12] = {
+            static_cast<int16_t>(${radar_x_min}), static_cast<int16_t>(${radar_y_min}),
+            static_cast<int16_t>(${radar_x_max}), static_cast<int16_t>(${radar_y_max}),
+            0, 0, 0, 0, 0, 0, 0, 0
+          };
+          uint8_t cmd_zone[38] = {0xFD, 0xFC, 0xFB, 0xFA, 0x1C, 0x00, 0xC2, 0x00, 0x01, 0x00};
+          for (int i = 0; i < 12; i++) {
+            const uint16_t val = static_cast<uint16_t>(z_params[i]);
+            cmd_zone[10 + (i * 2)] = static_cast<uint8_t>(val & 0xFF);
+            cmd_zone[10 + (i * 2) + 1] = static_cast<uint8_t>((val >> 8) & 0xFF);
+          }
+          cmd_zone[34] = 0x04; cmd_zone[35] = 0x03; cmd_zone[36] = 0x02; cmd_zone[37] = 0x01;
+          id(uart_radar).write_array(cmd_zone, sizeof(cmd_zone));
+      - delay: 150ms
+      - lambda: |-
+          const uint8_t cmd_end[] = {0xFD, 0xFC, 0xFB, 0xFA, 0x02, 0x00, 0xFE, 0x00, 0x04, 0x03, 0x02, 0x01};
+          id(uart_radar).write_array(cmd_end, sizeof(cmd_end));
+      - delay: 100ms
+      - lambda: |-
+          ESP_LOGI("radar", "HLK-LD2450 Multi-Target Mode & Zone 1 configured.");
+          id(sw_radar_multi_target).publish_state(true);

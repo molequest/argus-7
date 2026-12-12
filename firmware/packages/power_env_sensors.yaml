@@ -1,0 +1,620 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Onboard AHT20, TSL2591, battery ADC estimator, soft power, and hardware controls
+
+sensor:
+  - platform: aht10
+    variant: AHT20
+    i2c_id: bus_a
+    address: 0x38
+    update_interval: 15s
+    temperature:
+      name: "Room Temperature"
+      id: room_temp
+      accuracy_decimals: 1
+      filters:
+        - sliding_window_moving_average:
+            window_size: 6
+            send_every: 2
+            send_first_at: 1
+        - offset: -0.89
+        - round: 1
+        - delta: 0.15
+        - throttle: 30s
+      on_value:
+        - lambda: |-
+            if (std::isnan(x)) {
+              if (id(g_temp_fail_count) < 255U) id(g_temp_fail_count)++;
+            } else {
+              id(g_temp_fail_count) = 0U;
+            }
+        - script.execute: script_refresh_temp_ui
+    humidity:
+      name: "Room Humidity"
+      id: room_hum
+      accuracy_decimals: 1
+      filters:
+        - sliding_window_moving_average:
+            window_size: 6
+            send_every: 2
+            send_first_at: 1
+        - offset: -16.5
+        - clamp: { min_value: 0.0, max_value: 100.0 }
+        - round: 1
+        - delta: 1.0
+        - throttle: 30s
+      on_value:
+        - lambda: |-
+            if (std::isnan(x)) {
+              if (id(g_hum_fail_count) < 255U) id(g_hum_fail_count)++;
+            } else {
+              id(g_hum_fail_count) = 0U;
+            }
+        - script.execute: script_refresh_temp_ui
+        - if:
+            condition:
+              light.is_on: display_backlight
+            then:
+              - lvgl.label.update:
+                  id: lbl_hum
+                  text: !lambda |-
+                    if (id(g_hum_fail_count) >= 3U || std::isnan(x)) return std::string("Humidity: --.-%");
+                    return str_sprintf("Humidity: %.1f%%", x);
+
+  - platform: tsl2591
+    name: "TSL2591"
+    i2c_id: bus_a
+    address: 0x29
+    power_save_mode: false
+    integration_time: 100ms
+    gain: medium
+    device_factor: 53.0
+    glass_attenuation_factor: 7.7
+    update_interval: 250ms
+    infrared:
+      name: "TSL2591 Infrared"
+      id: tsl2591_ir
+      internal: true
+    visible:
+      name: "TSL2591 Visible"
+      id: tsl2591_visible
+      internal: true
+    full_spectrum:
+      name: "TSL2591 Full Spectrum"
+      id: tsl2591_full
+      internal: true
+    actual_gain:
+      name: "TSL2591 Actual Gain"
+      id: tsl2591_gain
+      internal: true
+    calculated_lux:
+      name: "Ambient Light"
+      id: room_lux
+      filters:
+        - or:
+            - delta: 1.0
+            - heartbeat: 30s
+        - throttle: 3s
+      on_raw_value:
+        - lambda: |-
+            if (std::isnan(x) || x < 0.0f) {
+              if (id(g_lux_fail_count) < 255U) id(g_lux_fail_count)++;
+            } else {
+              static bool s_lux_initialized = false;
+              static uint8_t s_dark_confirm = 0U;
+              id(g_lux_fail_count) = 0U;
+              const float old_lux = id(g_smoothed_lux);
+              if (!s_lux_initialized) {
+                s_lux_initialized = true;
+                s_dark_confirm = 0U;
+                id(g_smoothed_lux) = x;
+              } else if (x < old_lux) {
+                constexpr float kAlphaDown = 0.80f;
+                if (x < (old_lux * 0.40f) || x < 1.5f) {
+                  if (s_dark_confirm < 255U) s_dark_confirm++;
+                  id(g_smoothed_lux) = (s_dark_confirm >= 2U)
+                      ? x : ((kAlphaDown * x) + ((1.0f - kAlphaDown) * old_lux));
+                } else {
+                  s_dark_confirm = 0U;
+                  id(g_smoothed_lux) = (kAlphaDown * x) + ((1.0f - kAlphaDown) * old_lux);
+                }
+              } else {
+                s_dark_confirm = 0U;
+                constexpr float kAlphaUp = 0.85f;
+                id(g_smoothed_lux) = (kAlphaUp * x) + ((1.0f - kAlphaUp) * old_lux);
+              }
+              if (id(g_smoothed_lux) < 0.0f) id(g_smoothed_lux) = 0.0f;
+            }
+            id(g_auto_brightness_target) = argus::lux_to_brightness(id(g_smoothed_lux), id(g_lux_fail_count));
+        # Live diagnostics pause during playback, so the HUD light lines also update here.
+        # The lux line waits for a 1 lx change to keep redraws down.
+        - if:
+            condition:
+              and:
+                - light.is_on: display_backlight
+                - lambda: "return id(page_hud)->is_showing();"
+            then:
+              - lambda: |-
+                  static float s_last_lux = -999.0f;
+                  static bool s_last_fault = false;
+                  const float lux = id(g_smoothed_lux);
+                  const bool fault = id(g_lux_fail_count) >= 3U;
+                  if (fault != s_last_fault || fabsf(lux - s_last_lux) >= 1.0f) {
+                    s_last_lux = lux;
+                    s_last_fault = fault;
+                    argus::set_hud_lux_label(id(lbl_lux), lux, fault);
+                  }
+                  argus::set_hud_backlight_label(id(lbl_bl), id(display_backlight).current_values.get_brightness(),
+                                                 id(sw_auto_brightness).state, lux);
+        - if:
+            condition:
+              and:
+                - switch.is_on: sw_auto_brightness
+                - light.is_on: display_backlight
+                - lambda: |-
+                    const float cur = id(display_backlight).current_values.get_brightness();
+                    return !id(is_extra_dim) && !id(is_system_off) &&
+                           fabsf(id(g_auto_brightness_target) - cur) >= 0.01f;
+            then:
+              - lambda: "id(g_internal_backlight_adjustment) = true;"
+              - light.turn_on:
+                  id: display_backlight
+                  transition_length: 150ms
+                  brightness: !lambda "return id(g_auto_brightness_target);"
+
+  # Hardware battery voltage telemetry via ADC1 (GPIO2)
+  - platform: adc
+    name: "Battery Voltage Raw"
+    id: battery_voltage_raw
+    pin: ${battery_adc_pin}
+    attenuation: 12db
+    samples: 16
+    update_interval: 1s
+    filters:
+      - multiply: ${battery_divider_ratio}
+      - median:
+          window_size: 3
+          send_every: 1
+    internal: true
+    on_value:
+      - lambda: |-
+          constexpr bool hardware_has_battery = ${has_battery};
+          if (!hardware_has_battery) {
+            id(g_battery_is_usb) = true;
+            id(g_battery_is_charging) = false;
+            id(g_battery_displayed_pct) = 100;
+            return;
+          }
+
+          static float s_v_history[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+          static uint8_t s_hist_idx = 0;
+          static bool s_was_audio_active = false;
+          static uint32_t s_blank_until_ms = 0U, s_unplug_hold_until_ms = 0U;
+          static uint8_t s_plug_confirm = 0U, s_unplug_confirm = 0U;
+          static float s_drift_ref_v = 0.0f, s_chg_peak_v = 0.0f, s_v_ocv_ema = 0.0f, s_last_hud_vbat = -1.0f;
+          static uint32_t s_drift_ref_ms = 0U, s_chg_drop_ms = 0U;
+
+          // Chimes and HA announcements report ANNOUNCING, not PLAYING
+          const bool audio_active =
+              (argus::is_media_busy(id(argus_media_player).state) ||
+               argus::is_media_busy(id(chime_media_player).state) ||
+               id(argus_va_speaking).state);
+          if (audio_active) {
+            s_was_audio_active = true;
+            return;
+          }
+
+          const float vbat = x;
+          const uint32_t now_ms = millis();
+
+          // With no battery fitted the divider floats to the ADC ceiling (~6.3 V): USB power, no cell
+          if (vbat > 4.40f) {
+            if (!id(g_battery_is_usb) || id(g_battery_is_charging) || id(g_battery_displayed_pct) != 100) {
+              id(g_battery_is_usb) = true;
+              id(g_battery_is_charging) = false;
+              id(g_battery_displayed_pct) = 100;
+              id(g_battery_v_prev) = 0.0f;
+              id(update_battery_ui).execute();
+            }
+            return;
+          }
+
+          if (s_was_audio_active) {
+            s_was_audio_active = false;
+            s_blank_until_ms = now_ms + 4000U;
+            s_plug_confirm = 0U;
+            s_unplug_confirm = 0U;
+            if (vbat >= 2.50f) {
+              for (float &v : s_v_history) v = vbat;
+              id(g_battery_v_prev) = vbat;
+            }
+          }
+
+          float v_baseline = 0.0f;
+          uint8_t valid_count = 0;
+          for (float v : s_v_history) {
+            if (v >= 2.50f) {
+              v_baseline += v;
+              valid_count++;
+            }
+          }
+          v_baseline = (valid_count > 0) ? (v_baseline / static_cast<float>(valid_count)) : vbat;
+
+          if (vbat < 2.50f) {
+            for (float &v : s_v_history) v = 0.0f;
+            s_plug_confirm = 0U; s_unplug_confirm = 0U; s_unplug_hold_until_ms = 0U;
+            s_drift_ref_v = 0.0f; s_drift_ref_ms = 0U; s_chg_peak_v = 0.0f; s_chg_drop_ms = 0U;
+            s_v_ocv_ema = 0.0f; s_last_hud_vbat = -1.0f;
+            id(g_battery_v_prev) = 0.0f;
+            id(g_battery_smoothed_pct) = 100.0f;
+            if (!id(g_battery_is_usb) || id(g_battery_is_charging) || id(g_battery_displayed_pct) != 100) {
+              id(g_battery_is_usb) = true;
+              id(g_battery_is_charging) = false;
+              id(g_battery_displayed_pct) = 100;
+              id(update_battery_ui).execute();
+            }
+            return;
+          }
+
+          const float v_prev = id(g_battery_v_prev);
+          const bool prev_charging = id(g_battery_is_charging);
+          const bool bl_blanked = (id(g_last_bl_change_ms) != 0U) && ((now_ms - id(g_last_bl_change_ms)) < 4000U);
+          const bool blanked = (now_ms < s_blank_until_ms) || bl_blanked;
+
+          float bl_frac = 0.0f;
+          if (!id(is_system_off) && id(display_backlight).current_values.is_on()) {
+            bl_frac = std::clamp(id(display_backlight).current_values.get_brightness(), 0.0f, 1.0f);
+          }
+
+          if (v_prev < 2.50f) {
+            // This board's charger holds a full cell at 4.10-4.15 V on the ADC, so 4.15 missed every
+            // plugged-in boot. A cell booted on battery this high soon falls 0.035 V below its peak,
+            // which the unplug check below catches.
+            const bool init_charging = (vbat >= 4.05f);
+            id(g_battery_is_charging) = init_charging;
+            id(g_battery_is_usb) = init_charging;
+            s_drift_ref_v = vbat; s_drift_ref_ms = now_ms;
+            s_chg_peak_v = vbat; s_chg_drop_ms = 0U;
+          } else {
+            const float delta_v = vbat - v_prev;
+            if (vbat >= 4.17f && now_ms >= s_unplug_hold_until_ms) {
+              id(g_battery_is_charging) = true;
+              id(g_battery_is_usb) = true;
+              s_plug_confirm = 0U; s_unplug_confirm = 0U;
+              s_chg_peak_v = std::max(s_chg_peak_v, vbat);
+              s_chg_drop_ms = 0U;
+            } else if (blanked) {
+              s_plug_confirm = 0U; s_unplug_confirm = 0U;
+              s_drift_ref_v = vbat; s_drift_ref_ms = now_ms;
+            } else if (!id(g_battery_is_charging)) {
+              const bool rise = (delta_v >= 0.055f) || (valid_count >= 2 && (vbat - v_baseline) >= 0.055f);
+              s_plug_confirm = (now_ms >= s_unplug_hold_until_ms && rise) ? std::min<uint8_t>(255U, s_plug_confirm + 1U) : 0U;
+              if (s_plug_confirm >= 2U) {
+                id(g_battery_is_charging) = true;
+                id(g_battery_is_usb) = true;
+                s_plug_confirm = 0U;
+                s_chg_peak_v = vbat; s_chg_drop_ms = 0U;
+              } else if (s_drift_ref_ms == 0U || vbat < s_drift_ref_v) {
+                s_drift_ref_v = vbat; s_drift_ref_ms = now_ms;
+              } else if (now_ms >= s_unplug_hold_until_ms &&
+                         (now_ms - s_drift_ref_ms) >= 90000U && (vbat - s_drift_ref_v) >= 0.040f) {
+                id(g_battery_is_charging) = true;
+                id(g_battery_is_usb) = true;
+                s_drift_ref_v = vbat; s_drift_ref_ms = now_ms;
+                s_chg_peak_v = vbat; s_chg_drop_ms = 0U;
+              }
+            } else {
+              const bool drop = (delta_v <= -0.055f) || (valid_count >= 2 && (v_baseline - vbat) >= 0.055f);
+              s_unplug_confirm = drop ? std::min<uint8_t>(255U, s_unplug_confirm + 1U) : 0U;
+              bool drop_unplugged = false;
+              if (vbat > s_chg_peak_v) {
+                s_chg_peak_v = vbat; s_chg_drop_ms = 0U;
+              } else if ((s_chg_peak_v - vbat) >= 0.035f) {
+                if (s_chg_drop_ms == 0U) s_chg_drop_ms = now_ms;
+                else if ((now_ms - s_chg_drop_ms) >= 15000U) drop_unplugged = true;
+              } else {
+                s_chg_drop_ms = 0U;
+              }
+              if (s_unplug_confirm >= 2U || drop_unplugged) {
+                id(g_battery_is_charging) = false;
+                id(g_battery_is_usb) = false;
+                s_unplug_confirm = 0U;
+                s_unplug_hold_until_ms = now_ms + 10000U;
+                s_drift_ref_v = vbat; s_drift_ref_ms = now_ms;
+                s_chg_peak_v = 0.0f; s_chg_drop_ms = 0U;
+              }
+            }
+          }
+
+          s_v_history[s_hist_idx] = vbat;
+          s_hist_idx = (s_hist_idx + 1) % 4;
+          const bool state_changed = (id(g_battery_is_charging) != prev_charging);
+          id(g_battery_v_prev) = vbat;
+
+          float v_ocv = vbat;
+          if (id(g_battery_is_charging)) {
+            const float taper = (vbat > 4.05f) ? std::clamp((4.15f - vbat) / 0.10f, 0.0f, 1.0f) : 1.0f;
+            v_ocv = vbat - (0.045f * taper);
+          } else {
+            v_ocv = vbat + 0.030f + (0.055f * bl_frac);
+          }
+
+          if (v_prev < 2.50f || s_v_ocv_ema < 2.50f) s_v_ocv_ema = v_ocv;
+          else if (state_changed) s_v_ocv_ema = (0.30f * v_ocv) + (0.70f * s_v_ocv_ema);
+          else s_v_ocv_ema += 0.08f * (v_ocv - s_v_ocv_ema);
+
+          constexpr int kLutN = 12;
+          constexpr float kOcvV[kLutN]  = {3.30f, 3.50f, 3.60f, 3.67f, 3.72f, 3.76f, 3.81f, 3.87f, 3.93f, 4.00f, 4.07f, 4.13f};
+          constexpr float kPct[kLutN]   = {0.0f,  5.0f,  10.0f, 20.0f, 30.0f, 40.0f, 50.0f, 60.0f, 70.0f, 80.0f, 90.0f, 100.0f};
+          float raw_pct = 100.0f;
+          if (s_v_ocv_ema <= kOcvV[0]) {
+            raw_pct = 0.0f;
+          } else if (s_v_ocv_ema < kOcvV[kLutN - 1]) {
+            for (int i = 0; i < kLutN - 1; ++i) {
+              if (s_v_ocv_ema <= kOcvV[i + 1]) {
+                raw_pct = kPct[i] + ((s_v_ocv_ema - kOcvV[i]) / (kOcvV[i + 1] - kOcvV[i])) * (kPct[i + 1] - kPct[i]);
+                break;
+              }
+            }
+          }
+          // Plugged in and at the charger's float voltage: full
+          if (id(g_battery_is_charging) && vbat >= 4.10f) raw_pct = 100.0f;
+          id(g_battery_smoothed_pct) = std::clamp(raw_pct, 0.0f, 100.0f);
+
+          if (v_prev < 2.50f) {
+            id(g_battery_displayed_pct) = static_cast<int>(roundf(id(g_battery_smoothed_pct)));
+            s_last_hud_vbat = vbat;
+            id(update_battery_ui).execute();
+            return;
+          }
+
+          bool ui_updated = false;
+          if (state_changed) {
+            ui_updated = true;
+          } else {
+            const int cur_disp = id(g_battery_displayed_pct);
+            const float smoothed = id(g_battery_smoothed_pct);
+            const float up_step = id(g_battery_is_charging) ? 0.8f : 3.0f;
+            const float dn_step = id(g_battery_is_charging) ? 3.0f : 0.8f;
+            if (smoothed >= static_cast<float>(cur_disp) + up_step && cur_disp < 100) {
+              id(g_battery_displayed_pct) = cur_disp + 1;
+              ui_updated = true;
+            } else if (smoothed <= static_cast<float>(cur_disp) - dn_step && cur_disp > 0) {
+              id(g_battery_displayed_pct) = cur_disp - 1;
+              ui_updated = true;
+            }
+          }
+
+          if (ui_updated || (id(page_hud)->is_showing() && fabsf(vbat - s_last_hud_vbat) >= 0.05f)) {
+            s_last_hud_vbat = vbat;
+            id(update_battery_ui).execute();
+          }
+
+  - platform: template
+    name: "Battery Level"
+    id: argus_battery_level
+    icon: "mdi:battery"
+    device_class: battery
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    update_interval: 15s
+    filters:
+      - delta: 1.0
+      - throttle: 15s
+    lambda: "return static_cast<float>(id(g_battery_displayed_pct));"
+
+  - platform: template
+    name: "Battery Voltage"
+    id: argus_battery_voltage
+    entity_category: diagnostic
+    icon: "mdi:sine-wave"
+    device_class: voltage
+    unit_of_measurement: "V"
+    accuracy_decimals: 2
+    update_interval: 30s
+    filters:
+      - delta: 0.02
+      - throttle: 30s
+    lambda: "return id(battery_voltage_raw).has_state() ? id(battery_voltage_raw).state : 0.0f;"
+
+  - platform: template
+    name: "Room Dew Point"
+    id: room_dew_point
+    internal: true
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+    update_interval: 30s
+    lambda: |-
+      if (!id(room_temp).has_state() || !id(room_hum).has_state()) return NAN;
+      const float temp_c = id(room_temp).state;
+      const float rh_pct = id(room_hum).state;
+      if (std::isnan(temp_c) || std::isnan(rh_pct) || rh_pct <= 0.0f || rh_pct > 100.0f) return NAN;
+      constexpr float kA = 17.625f, kB = 243.04f;
+      const float gamma = ((kA * temp_c) / (kB + temp_c)) + logf(rh_pct / 100.0f);
+      return (kB * gamma) / (kA - gamma);
+    on_value:
+      - script.execute: script_refresh_temp_ui
+
+binary_sensor:
+  - platform: gpio
+    name: "Board Boot Button"
+    id: btn_boot
+    internal: true
+    pin:
+      number: GPIO0
+      mode: { input: true, pullup: true }
+      inverted: true
+      ignore_strapping_warning: true
+    filters:
+      - delayed_on_off: 50ms
+    on_multi_click:
+      - timing:
+          - ON for at most 0.8s
+          - OFF for at least 0.4s
+        then:
+          - if:
+              condition:
+                lambda: "return id(is_system_off);"
+              then:
+                - script.execute: script_system_power_on
+              else:
+                - script.execute: script_system_power_off
+      - timing:
+          - ON for at most 0.8s
+          - OFF for at most 0.4s
+          - ON for at most 0.8s
+          - OFF for at least 0.2s
+        then:
+          - script.execute: script_smooth_reboot
+
+  - platform: template
+    name: "USB Power"
+    id: argus_usb_power
+    device_class: plug
+    lambda: "return id(g_battery_is_usb);"
+
+  - platform: template
+    name: "Voice Assistant Speaking"
+    id: argus_va_speaking
+    entity_category: diagnostic
+    lambda: "return id(g_va_tts_spoken);"
+
+select:
+  - platform: template
+    name: "Temperature Unit"
+    id: sel_temp_unit
+    icon: "mdi:temperature-fahrenheit"
+    entity_category: config
+    options: ["Fahrenheit (°F)", "Celsius (°C)"]
+    initial_option: "Fahrenheit (°F)"
+    optimistic: true
+    restore_value: true
+    set_action:
+      - script.execute: script_refresh_temp_ui
+
+switch:
+  - platform: template
+    name: "Auto Brightness (Lux)"
+    id: sw_auto_brightness
+    icon: "mdi:brightness-auto"
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    entity_category: config
+    on_turn_on:
+      - if:
+          condition:
+            and:
+              - lambda: "return id(g_boot_completed);"
+              - light.is_on: display_backlight
+          then:
+            - lambda: "id(g_internal_backlight_adjustment) = true;"
+            - light.turn_on:
+                id: display_backlight
+                transition_length: 150ms
+                brightness: !lambda "return id(g_auto_brightness_target);"
+    on_turn_off:
+      - if:
+          condition:
+            and:
+              - lambda: "return id(g_boot_completed);"
+              - light.is_on: display_backlight
+          then:
+            - light.turn_on:
+                id: display_backlight
+                brightness: 100%
+
+  - platform: template
+    name: "Onboard Buzzer"
+    id: crowpanel_buzzer
+    icon: "mdi:volume-high"
+    internal: true
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+    turn_on_action:
+      - lambda: "argus::stc8_write(id(bus_a), 246U);"
+    turn_off_action:
+      - lambda: "argus::stc8_write(id(bus_a), 247U);"
+
+  - platform: template
+    name: "System Power"
+    id: sw_system_power
+    icon: "mdi:power"
+    optimistic: true
+    restore_mode: ALWAYS_ON
+    turn_on_action:
+      - if:
+          condition:
+            lambda: "return id(g_boot_completed);"
+          then:
+            - script.execute: script_system_power_on
+    turn_off_action:
+      - if:
+          condition:
+            lambda: "return id(g_boot_completed);"
+          then:
+            - script.execute: script_system_power_off
+
+button:
+  - platform: restart
+    name: "Restart"
+    id: btn_restart_hub
+    entity_category: diagnostic
+
+script:
+  - id: script_system_power_off
+    mode: restart
+    then:
+      - globals.set: { id: is_system_off, value: 'true' }
+      - globals.set: { id: is_extra_dim, value: 'false' }
+      - switch.template.publish: { id: sw_system_power, state: OFF }
+      - script.stop: screen_sleep_timer
+      - script.stop: still_dim_timer
+      - script.stop: va_listen_watchdog
+      - script.stop: va_process_watchdog
+      - if:
+          condition:
+            voice_assistant.is_running:
+          then:
+            - voice_assistant.stop:
+      - micro_wake_word.stop:
+      - media_player.stop: argus_media_player
+      - speaker.stop: announcement_resampler
+      - speaker.stop: media_resampler
+      - lambda: 'argus::set_label(id(lbl_va_status), "System: Off", 0xFF4444U);'
+      - delay: 250ms
+      - lambda: "argus::stc8_write(id(bus_a), 249U);"
+      - light.turn_off: display_backlight
+      - lvgl.pause:
+
+  - id: script_system_power_on
+    mode: restart
+    then:
+      - script.stop: script_system_power_off
+      - globals.set: { id: is_system_off, value: 'false' }
+      - switch.template.publish: { id: sw_system_power, state: ON }
+      - script.execute: wake_screen
+      - if:
+          condition:
+            binary_sensor.is_off: radar_occ
+          then:
+            - script.execute: screen_sleep_timer
+
+  - id: script_smooth_reboot
+    mode: restart
+    then:
+      - script.stop: screen_sleep_timer
+      - script.stop: still_dim_timer
+      - script.stop: va_listen_watchdog
+      - script.stop: va_process_watchdog
+      - if:
+          condition:
+            voice_assistant.is_running:
+          then:
+            - voice_assistant.stop:
+      - micro_wake_word.stop:
+      - media_player.stop: argus_media_player
+      - lvgl.resume:
+      - lambda: |-
+          argus::set_label(id(lbl_va_status), "System: Restarting...", 0xFF4444U);
+          argus::stc8_write(id(bus_a), 249U, "reboot_amp_mute");
+      - light.turn_off: display_backlight
+      - button.press: btn_restart_hub

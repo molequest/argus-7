@@ -1,0 +1,532 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Diagnostic telemetry HUD page
+
+id: page_hud
+scrollable: false
+scrollbar_mode: "OFF"
+bg_color: 0x0A0A0A
+pad_all: 0
+on_load:
+  - script.execute: refresh_hud_telemetry
+  # Redraw media labels so the marquee only scrolls while playing
+  - globals.set:
+      id: g_media_display_dirty
+      value: 'true'
+  - script.execute: update_media_display
+widgets:
+  - label:
+      x: 12
+      y: 12
+      text: "ARGUS-7 // STATION HUD"
+      text_font: font_title
+      text_color: 0x00D1FF
+
+  - label:
+      id: lbl_clock
+      x: 340
+      y: 12
+      text: "00:00:00"
+      text_font: font_clock
+      text_color: 0x00FF88
+
+  - button:
+      styles: hud_top_btn
+      x: 480
+      y: 8
+      width: 95
+      height: 36
+      bg_color: 0x1A2A1A
+      border_color: 0x00FF88
+      on_click:
+        - lvgl.page.show: canvas_1
+      widgets:
+        - label:
+            align: CENTER
+            text: "HOME"
+            text_font: font_btn
+            text_color: 0x00FF88
+
+  - button:
+      styles: hud_top_btn
+      x: 590
+      y: 8
+      width: 90
+      height: 36
+      bg_color: 0x221111
+      border_color: 0xFF5555
+      on_click:
+        - script.execute: script_system_power_off
+      widgets:
+        - label:
+            align: CENTER
+            text: "OFF"
+            text_font: font_btn
+            text_color: 0xFF5555
+
+  - button:
+      styles: hud_top_btn
+      x: 690
+      y: 8
+      width: 100
+      height: 36
+      bg_color: 0x112222
+      border_color: 0x00D1FF
+      on_click:
+        - script.execute: script_smooth_reboot
+      widgets:
+        - label:
+            align: CENTER
+            text: "RESTART"
+            text_font: font_btn
+            text_color: 0x00D1FF
+
+  # Card 1: System & Memory
+  - obj:
+      styles: hud_card
+      scrollable: false
+      scroll_dir: NONE
+      scrollbar_mode: "OFF"
+      x: 10
+      y: 56
+      width: 250
+      height: 178
+      widgets:
+        - label:
+            styles: hud_hdr
+            x: 8
+            y: 6
+            text: "SYSTEM // ESP32-S3"
+        - label:
+            id: lbl_sys_heap
+            styles: hud_data
+            x: 8
+            y: 25
+            text: "Heap Free: Waiting..."
+        - label:
+            id: lbl_sys_psram
+            styles: hud_data
+            x: 8
+            y: 44
+            text: "PSRAM Free: Waiting..."
+        - label:
+            id: lbl_sys_temp
+            styles: hud_data
+            x: 8
+            y: 63
+            text: "CPU Die Temp: Waiting..."
+        - label:
+            id: lbl_sys_uptime
+            styles: hud_data
+            x: 8
+            y: 82
+            text: "Hub Uptime: Waiting..."
+        - label:
+            id: lbl_sys_rst
+            styles: hud_data_dim
+            x: 8
+            y: 101
+            text: "Reset: Waiting..."
+        - label:
+            id: lbl_sys_ver
+            styles: hud_data_dim
+            x: 8
+            y: 120
+            text: "ESPHome: Initializing..."
+        - label:
+            id: lbl_sys_ip
+            styles: hud_data
+            x: 8
+            y: 139
+            text: "IP: Connecting..."
+            text_color: 0x00D1FF
+        - label:
+            id: lbl_sys_pwr
+            styles: hud_data
+            x: 8
+            y: 156
+            text: "USB (5.0V)"
+            text_color: 0x00FF88
+
+  # Card 2: Spatial Radar (LD2450)
+  - obj:
+      styles: hud_card
+      scrollable: false
+      scroll_dir: NONE
+      scrollbar_mode: "OFF"
+      x: 270
+      y: 56
+      width: 250
+      height: 174
+      widgets:
+        - label:
+            styles: hud_hdr
+            x: 8
+            y: 6
+            text: "RADAR // LD2450 24GHz"
+        - label:
+            id: lbl_occ
+            styles: hud_data
+            x: 8
+            y: 25
+            text: "Presence: Waiting..."
+            text_color: 0x00FF88
+        - label:
+            id: lbl_radar_targets
+            styles: hud_data
+            x: 8
+            y: 44
+            text: "Targets: Waiting..."
+        - label:
+            id: lbl_radar_t1
+            styles: hud_data
+            x: 8
+            y: 63
+            text: "T1: Waiting..."
+        - label:
+            id: lbl_radar_t2
+            styles: hud_data
+            x: 8
+            y: 82
+            text: "T2: Waiting..."
+        - label:
+            id: lbl_radar_t3
+            styles: hud_data
+            x: 8
+            y: 101
+            text: "T3: Waiting..."
+        - label:
+            id: lbl_radar_timeout
+            styles: hud_data_dim
+            x: 8
+            y: 120
+            text: "Timeout: 30s | Sleep: 15s"
+        - label:
+            id: lbl_radar_mode
+            styles: hud_data_dim
+            x: 8
+            y: 139
+            text: "Mode: Multi-Target | BLE: OFF"
+
+  # Card 3: Voice Assistant Pipeline
+  - obj:
+      styles: hud_card
+      scrollable: false
+      scroll_dir: NONE
+      scrollbar_mode: "OFF"
+      x: 530
+      y: 56
+      width: 260
+      height: 174
+      widgets:
+        - label:
+            styles: hud_hdr
+            x: 8
+            y: 6
+            text: "VOICE ASSISTANT // NABU"
+        - label:
+            id: lbl_va_status
+            styles: hud_data
+            x: 8
+            y: 25
+            width: 244
+            long_mode: CLIP
+            text: "State: Ready (Okay Nabu)"
+            text_color: 0x00E5FF
+        - label:
+            id: lbl_va_wake
+            styles: hud_data_dim
+            x: 8
+            y: 44
+            text: "Wake Model: Okay Nabu V2"
+        - label:
+            id: lbl_va_heard
+            styles: hud_data
+            x: 8
+            y: 63
+            width: 244
+            long_mode: CLIP
+            text: "Heard: Idle"
+            text_color: 0x00FF88
+        - label:
+            id: lbl_va_resp
+            styles: hud_data
+            x: 8
+            y: 82
+            width: 244
+            long_mode: CLIP
+            text: "Assist: Idle"
+        - label:
+            id: lbl_va_duck
+            styles: hud_data_dim
+            x: 8
+            y: 101
+            text: "Ducking: 0 dB (Normal)"
+        - label:
+            id: lbl_va_tts
+            styles: hud_data
+            x: 8
+            y: 120
+            text: "Vocal Response: Enabled"
+            text_color: 0x00FF88
+        - label:
+            styles: hud_data_dim
+            x: 8
+            y: 139
+            text: "Mic: Board Mic (16kHz PDM)"
+
+  # Card 4: Environment & Telemetry
+  - obj:
+      styles: hud_card
+      scrollable: false
+      scroll_dir: NONE
+      scrollbar_mode: "OFF"
+      x: 10
+      y: 238
+      width: 250
+      height: 174
+      widgets:
+        - label:
+            styles: hud_hdr
+            x: 8
+            y: 6
+            text: "ENVIRONMENT // AHT20 + TSL2591"
+        - obj:
+            styles: hud_mini_btn
+            x: 182
+            y: 23
+            width: 60
+            height: 18
+            on_click:
+              - select.next:
+                  id: sel_temp_unit
+                  cycle: true
+            widgets:
+              - label:
+                  id: lbl_unit_btn
+                  align: CENTER
+                  text: "C / F"
+                  text_font: font_data
+                  text_color: 0x00D1FF
+        - label:
+            id: lbl_temp
+            styles: hud_data
+            x: 8
+            y: 25
+            text: "Temp: Waiting..."
+            clickable: true
+            on_click:
+              - select.next:
+                  id: sel_temp_unit
+                  cycle: true
+        - label:
+            id: lbl_hum
+            styles: hud_data
+            x: 8
+            y: 44
+            text: "Humidity: Waiting..."
+        - label:
+            id: lbl_lux
+            styles: hud_data
+            x: 8
+            y: 63
+            text: "Ambient Lux: Waiting..."
+            text_color: 0xFFD700
+        - label:
+            id: lbl_opt_raw
+            styles: hud_data
+            x: 8
+            y: 82
+            text: "Vis: Waiting..."
+        - label:
+            id: lbl_opt_gain
+            styles: hud_data_dim
+            x: 8
+            y: 101
+            text: "Gain: Waiting..."
+        - label:
+            id: lbl_bl
+            styles: hud_data
+            x: 8
+            y: 120
+            text: "Backlight: Waiting..."
+            text_color: 0x00D1FF
+        - label:
+            id: lbl_weather
+            styles: hud_data
+            x: 8
+            y: 139
+            width: 234
+            long_mode: CLIP
+            text: "Outdoor: Waiting..."
+            text_color: 0x00FF88
+
+  # Card 5: Network & Connectivity
+  - obj:
+      styles: hud_card
+      scrollable: false
+      scroll_dir: NONE
+      scrollbar_mode: "OFF"
+      x: 270
+      y: 238
+      width: 250
+      height: 174
+      widgets:
+        - label:
+            styles: hud_hdr
+            x: 8
+            y: 6
+            text: "NETWORK & CONNECTIVITY"
+        - label:
+            id: lbl_net_ha
+            styles: hud_data
+            x: 8
+            y: 25
+            text: "HA Link: CONNECTED"
+            text_color: 0x00FF88
+        - label:
+            id: lbl_net_wifi
+            styles: hud_data
+            x: 8
+            y: 44
+            width: 234
+            long_mode: CLIP
+            text: "WiFi: Connecting..."
+        - label:
+            id: lbl_net_ip
+            styles: hud_data
+            x: 8
+            y: 66
+            width: 234
+            long_mode: CLIP
+            text: "IP: Acquiring..."
+        - label:
+            id: lbl_net_wg
+            styles: hud_data
+            x: 8
+            y: 88
+            width: 234
+            long_mode: CLIP
+            text: "WG: Disabled (LAN)"
+            text_color: 0x00D1FF
+        - label:
+            id: lbl_net_power
+            styles: hud_data
+            x: 8
+            y: 110
+            text: "Power: ACTIVE"
+            text_color: 0x00FF88
+        - label:
+            styles: hud_data_dim
+            x: 8
+            y: 132
+            text: "NTP: SNTP + PCF8563 RTC"
+
+  # Card 6: Audio I2S & DSP
+  - obj:
+      styles: hud_card
+      scrollable: false
+      scroll_dir: NONE
+      scrollbar_mode: "OFF"
+      x: 530
+      y: 238
+      width: 260
+      height: 174
+      widgets:
+        - label:
+            styles: hud_hdr
+            x: 8
+            y: 6
+            text: "AUDIO // I2S & DSP"
+        - obj:
+            id: btn_spk_profile
+            styles: hud_mini_btn
+            x: 172
+            y: 4
+            width: 80
+            height: 18
+            on_click:
+              - select.next:
+                  id: sel_speaker_profile
+                  cycle: true
+            widgets:
+              - label:
+                  id: lbl_spk_profile_btn
+                  align: CENTER
+                  text: "SPK: BIZ"
+                  text_font: font_data
+                  text_color: 0x00D1FF
+        - label:
+            id: lbl_aud_state
+            styles: hud_data_dim
+            x: 8
+            y: 25
+            text: "Player State: IDLE"
+        - label:
+            id: lbl_aud_vol
+            styles: hud_data
+            x: 8
+            y: 48
+            text: "Volume: 60% (Ceiling: 100%)"
+        - label:
+            id: lbl_aud_dsp
+            styles: hud_data
+            x: 8
+            y: 71
+            text: "Cavity DSP: 300Hz HPF"
+            text_color: 0x00D1FF
+        - label:
+            id: lbl_aud_eq
+            styles: hud_data_dim
+            x: 8
+            y: 94
+            text: "PEQ: 550Hz, 1kHz, 3.2kHz"
+        - label:
+            id: lbl_aud_source
+            styles: hud_data_dim
+            x: 8
+            y: 117
+            width: 244
+            long_mode: CLIP
+            text: "Stream Source: HA / MA"
+
+  # Bottom Voice Feedback Banner
+  - obj:
+      styles: hud_card
+      scrollable: false
+      scroll_dir: NONE
+      scrollbar_mode: "OFF"
+      x: 10
+      y: 420
+      width: 330
+      height: 48
+      border_color: 0x00D1FF
+      widgets:
+        - label:
+            id: lbl_va_banner
+            styles: hud_data
+            align: CENTER
+            width: 314
+            text_align: CENTER
+            long_mode: CLIP
+            text: "Voice: Ready (Okay Nabu)"
+            text_color: 0x00D1FF
+
+  # Bottom Media Marquee
+  - obj:
+      styles: hud_card
+      scrollable: false
+      scroll_dir: NONE
+      scrollbar_mode: "OFF"
+      x: 350
+      y: 420
+      width: 440
+      height: 48
+      widgets:
+        - label:
+            id: lbl_media_status
+            styles: hud_data_dim
+            align: CENTER
+            width: 420
+            text_align: CENTER
+            long_mode: SCROLL_CIRCULAR
+            text: "Media: Ready (Idle | Vol 50%)"
