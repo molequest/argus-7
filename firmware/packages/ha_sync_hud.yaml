@@ -1,0 +1,617 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Home Assistant telemetry observers, network watchdogs, and HUD diagnostics
+
+sensor:
+  - platform: internal_temperature
+    name: "Processor Temperature"
+    id: esp32_die_temp
+    entity_category: diagnostic
+    update_interval: 60s
+    filters:
+      - delta: 0.5
+      - throttle: 60s
+    on_value:
+      - lvgl.label.update:
+          id: lbl_sys_temp
+          text: !lambda 'return str_sprintf("CPU Die Temp: %.1f C", x);'
+
+  - platform: wifi_signal
+    name: "Wi-Fi Signal"
+    id: wifi_rssi
+    entity_category: diagnostic
+    update_interval: 30s
+    filters:
+      - delta: 2.0
+      - throttle: 30s
+    on_value:
+      - script.execute: script_refresh_wifi_ui
+      - script.execute: script_update_hud_network_labels
+
+  - platform: uptime
+    name: "Uptime"
+    id: hub_uptime
+    entity_category: diagnostic
+    update_interval: 60s
+    filters:
+      - throttle: 300s
+    on_value:
+      - lvgl.label.update:
+          id: lbl_sys_uptime
+          text: !lambda |-
+            const uint32_t s = static_cast<uint32_t>(x);
+            return str_sprintf("Hub Uptime: %lud %02luh %02lum",
+                static_cast<unsigned long>(s / 86400U),
+                static_cast<unsigned long>((s % 86400U) / 3600U),
+                static_cast<unsigned long>((s % 3600U) / 60U));
+
+  - platform: homeassistant
+    id: ha_outdoor_temp
+    entity_id: ${weather_entity}
+    attribute: temperature
+    internal: true
+    accuracy_decimals: 1
+    filters:
+      - round: 1
+    on_value: &refresh_temp
+      - script.execute: script_refresh_temp_ui
+
+  - platform: homeassistant
+    id: ha_outdoor_humidity
+    entity_id: ${weather_humidity_entity}
+    internal: true
+    accuracy_decimals: 0
+    on_value: *refresh_temp
+
+  - platform: homeassistant
+    id: ha_outdoor_apparent_temp
+    entity_id: ${weather_apparent_temp_entity}
+    internal: true
+    accuracy_decimals: 1
+    on_value: *refresh_temp
+
+  - platform: homeassistant
+    id: ha_outdoor_dew_point
+    entity_id: ${weather_dew_point_entity}
+    internal: true
+    accuracy_decimals: 1
+    on_value: *refresh_temp
+
+  - platform: homeassistant
+    id: ha_outdoor_rain
+    entity_id: ${weather_rain_entity}
+    internal: true
+    accuracy_decimals: 2
+    on_value: *refresh_temp
+
+  - platform: homeassistant
+    id: ha_outdoor_wind
+    entity_id: ${weather_wind_entity}
+    internal: true
+    accuracy_decimals: 1
+    on_value: *refresh_temp
+
+  - platform: homeassistant
+    id: ha_weather_uv
+    entity_id: ${weather_uv_entity}
+    internal: true
+    accuracy_decimals: 0
+    on_value: *refresh_temp
+
+  - platform: homeassistant
+    id: ha_weather_clouds
+    entity_id: ${weather_cloud_entity}
+    internal: true
+    accuracy_decimals: 0
+    on_value: *refresh_temp
+
+  - platform: homeassistant
+    id: ha_media_volume
+    entity_id: ${media_player_entity}
+    attribute: volume_level
+    internal: true
+    accuracy_decimals: 2
+    on_value:
+      - script.execute:
+          id: sync_media_volume_ui
+          level: !lambda "return x;"
+
+  - platform: homeassistant
+    id: ha_climate_target_temp
+    entity_id: ${climate_entity}
+    attribute: temperature
+    internal: true
+    accuracy_decimals: 1
+    on_value:
+      - lambda: "if (!std::isnan(x)) id(g_target_temp_f) = x;"
+      - script.execute: script_refresh_temp_ui
+
+  - platform: homeassistant
+    id: ha_climate_current_temp
+    entity_id: ${climate_entity}
+    attribute: current_temperature
+    internal: true
+    accuracy_decimals: 1
+    on_value: *refresh_temp
+
+binary_sensor:
+  - platform: status
+    name: "Hub Connection Status"
+    id: ha_connected_status
+    entity_category: diagnostic
+    on_state:
+      - lambda: "argus::set_hud_ha_link_label(id(lbl_net_ha), x);"
+
+  - platform: homeassistant
+    id: ha_light_mudroom
+    entity_id: ${room_1_light}
+    internal: true
+    on_state:
+      - script.execute: { id: sync_room_ui, room: 1, state: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_entrance
+    entity_id: ${room_2_light}
+    internal: true
+    on_state:
+      - script.execute: { id: sync_room_ui, room: 2, state: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_living_room
+    entity_id: ${room_3_light}
+    internal: true
+    on_state:
+      - script.execute: { id: sync_room_ui, room: 3, state: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_dining_room
+    entity_id: ${room_4_light}
+    internal: true
+    on_state:
+      - script.execute: { id: sync_room_ui, room: 4, state: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_kitchen
+    entity_id: ${room_5_light}
+    internal: true
+    on_state:
+      - script.execute: { id: sync_room_ui, room: 5, state: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_office
+    entity_id: ${room_6_light}
+    internal: true
+    on_state:
+      - script.execute: { id: sync_room_ui, room: 6, state: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_whole_house
+    entity_id: ${whole_house_light}
+    internal: true
+    on_state:
+      - script.execute: { id: sync_zone_ui, zone: 1, state: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_front_half
+    entity_id: ${front_half_light}
+    internal: true
+    on_state:
+      - script.execute: { id: sync_zone_ui, zone: 2, state: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_back_half
+    entity_id: ${back_half_light}
+    internal: true
+    on_state:
+      - script.execute: { id: sync_zone_ui, zone: 3, state: !lambda "return x;" }
+
+text_sensor:
+  - platform: wifi_info
+    ip_address:
+      name: "Hub IP Address"
+      id: wifi_ip_addr
+      entity_category: diagnostic
+      disabled_by_default: true
+      internal: true
+      on_value:
+        - lvgl.label.update:
+            id: lbl_sys_ip
+            text: !lambda 'return str_sprintf("IP: %s", x.c_str());'
+    ssid:
+      name: "Connected WiFi SSID"
+      id: wifi_ssid_txt
+      entity_category: diagnostic
+      disabled_by_default: true
+      internal: true
+
+  - platform: version
+    name: "ESPHome Version"
+    id: esphome_ver_txt
+    entity_category: diagnostic
+    disabled_by_default: true
+    internal: true
+    on_value:
+      - lvgl.label.update:
+          id: lbl_sys_ver
+          text: !lambda 'return str_sprintf("ESPHome: %s", x.c_str());'
+
+  - platform: homeassistant
+    id: ha_media_state
+    entity_id: ${media_player_entity}
+    internal: true
+    on_value:
+      - script.execute: update_media_display
+      - if:
+          condition:
+            and:
+              - lambda: 'return (x == "paused" || x == "idle");'
+              - lambda: "return id(argus_media_player).state == esphome::media_player::MEDIA_PLAYER_STATE_PLAYING;"
+              - not: voice_assistant.is_running
+          then:
+            - lambda: "id(g_media_ducking_db) = 96;"
+            - mixer_speaker.apply_ducking:
+                id: media_spk_mixer_input
+                decibel_reduction: 96
+                duration: 0.0s
+            - if:
+                condition:
+                  lambda: 'return x == "paused";'
+                then:
+                  - if:
+                      condition:
+                        lambda: 'return !(id(ha_media_app_id).has_state() && id(ha_media_app_id).state.rfind("airplay_receiver://", 0) == 0);'
+                      then:
+                        - media_player.pause: argus_media_player
+                else:
+                  - media_player.stop: argus_media_player
+
+  - platform: homeassistant
+    id: ha_media_app_id
+    entity_id: ${media_player_entity}
+    attribute: app_id
+    internal: true
+    on_value: &refresh_media
+      - script.execute: update_media_display
+
+  - platform: homeassistant
+    id: ha_media_title
+    entity_id: ${media_player_entity}
+    attribute: media_title
+    internal: true
+    on_value: *refresh_media
+
+  - platform: homeassistant
+    id: ha_media_artist
+    entity_id: ${media_player_entity}
+    attribute: media_artist
+    internal: true
+    on_value: *refresh_media
+
+  - platform: homeassistant
+    id: ha_media_album
+    entity_id: ${media_player_entity}
+    attribute: media_album_name
+    internal: true
+    on_value: *refresh_media
+
+  - platform: homeassistant
+    id: ha_media_source
+    entity_id: ${media_player_entity}
+    attribute: source
+    internal: true
+    on_value: *refresh_media
+
+  - platform: homeassistant
+    id: ha_media_image_url
+    entity_id: ${media_player_entity}
+    attribute: entity_picture
+    internal: true
+    on_value:
+      - lambda: |-
+          if (x.empty() || x == "None") {
+            id(g_album_art_fetching) = false;
+            id(g_last_album_art_url).clear();
+            id(script_fetch_album_art).stop();
+            argus::reset_album_art_ui(id(imgAlbumArt), id(lblAlbumDefaultIcon), id(albumCoverImage));
+            return;
+          }
+          std::string full_url = (x[0] == '/') ? ("${ha_base_url}" + x) : x;
+          const std::string player_host = "${mass_public_url}";
+          if (full_url.rfind(player_host, 0) == 0) {
+            full_url = "${mass_base_url}" + full_url.substr(player_host.length());
+          }
+          const size_t sz_pos = full_url.find("size=");
+          if (sz_pos != std::string::npos) {
+            const size_t amp_pos = full_url.find('&', sz_pos);
+            full_url.replace(sz_pos, (amp_pos != std::string::npos) ? (amp_pos - sz_pos) : (full_url.length() - sz_pos), "size=80");
+          } else if (full_url.find("/imageproxy") != std::string::npos) {
+            full_url += (full_url.find('?') != std::string::npos ? "&size=80" : "?size=80");
+          }
+          if (full_url != id(g_last_album_art_url)) {
+            id(script_fetch_album_art).execute(full_url);
+          }
+
+  - platform: homeassistant
+    id: ha_weather_condition
+    entity_id: ${weather_entity}
+    internal: true
+    on_value: *refresh_temp
+
+interval:
+  # 500ms HUD diagnostics when HUD is active and not streaming audio
+  - interval: 500ms
+    then:
+      - if:
+          condition:
+            and:
+              - light.is_on: display_backlight
+              - lambda: |-
+                  return !id(is_system_off) && id(page_hud)->is_showing() &&
+                         id(argus_media_player).state != esphome::media_player::MEDIA_PLAYER_STATE_PLAYING;
+          then:
+            - script.execute: update_hud_live_diagnostics
+
+  # 30s WireGuard and Native API disconnect watchdog
+  - interval: 30s
+    then:
+      - script.execute: script_sync_wireguard_mode
+      - if:
+          condition:
+            api.connected:
+          then:
+            - lambda: |-
+                if (id(g_api_disconnected_since) != 0) {
+                  id(g_api_disconnected_since) = 0;
+                  ESP_LOGI("watchdog", "Native API reconnected cleanly. Disconnect timer reset.");
+                }
+          else:
+            - lambda: |-
+                const uint32_t now = millis();
+                if (id(g_api_disconnected_since) == 0) {
+                  id(g_api_disconnected_since) = now;
+                  ESP_LOGW("watchdog", "Native API client disconnected. Commencing self-healing timer.");
+                  return;
+                }
+                const uint32_t elapsed_ms = now - id(g_api_disconnected_since);
+                static uint32_t s_last_rescan_ms = 0U;
+                if (elapsed_ms >= 45000U && (now - s_last_rescan_ms >= 45000U)) {
+                  if (esphome::wifi::global_wifi_component != nullptr &&
+                      !esphome::wifi::global_wifi_component->is_connected() &&
+                      esphome::wifi::global_wifi_component->wifi_rssi() == esphome::wifi::WIFI_RSSI_DISCONNECTED) {
+                    s_last_rescan_ms = now;
+                    ESP_LOGW("watchdog", "Native API offline >=45s and Wi-Fi unassociated. Triggering scan.");
+                    esphome::wifi::global_wifi_component->start_scanning();
+                  }
+                }
+                if (elapsed_ms >= 600000U) {
+                  const bool vacant = !id(radar_occ).state;
+                  const bool screen_off = !id(display_backlight).remote_values.is_on();
+                  if (vacant && screen_off) {
+                    ESP_LOGE("watchdog", "Native API offline >10m while vacant and screen off. Restarting.");
+                    delay(200);
+                    esp_restart();
+                  }
+                }
+
+script:
+  - id: refresh_hud_telemetry
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: "return id(page_hud)->is_showing();"
+          then:
+            - lambda: |-
+                argus::set_hud_memory_labels(id(lbl_sys_heap), id(lbl_sys_psram));
+                if (id(lbl_sys_temp) != nullptr) {
+                  lv_label_set_text(id(lbl_sys_temp), id(esp32_die_temp).has_state()
+                      ? str_sprintf("CPU Die Temp: %.1f C", id(esp32_die_temp).state).c_str()
+                      : "CPU Die Temp: Waiting...");
+                }
+                if (id(lbl_sys_uptime) != nullptr) {
+                  if (id(hub_uptime).has_state()) {
+                    const uint32_t s = static_cast<uint32_t>(id(hub_uptime).state);
+                    lv_label_set_text_fmt(id(lbl_sys_uptime), "Hub Uptime: %lud %02luh %02lum",
+                        static_cast<unsigned long>(s / 86400U),
+                        static_cast<unsigned long>((s % 86400U) / 3600U),
+                        static_cast<unsigned long>((s % 3600U) / 60U));
+                  } else {
+                    lv_label_set_text(id(lbl_sys_uptime), "Hub Uptime: Waiting...");
+                  }
+                }
+                if (id(lbl_sys_rst) != nullptr) {
+                  const char *rst = "Other/DeepSleep";
+                  switch (esp_reset_reason()) {
+                    case ESP_RST_POWERON:  rst = "Power-On"; break;
+                    case ESP_RST_SW:       rst = "Software Reboot"; break;
+                    case ESP_RST_PANIC:    rst = "Exception/Panic"; break;
+                    case ESP_RST_INT_WDT:  rst = "Interrupt WDT"; break;
+                    case ESP_RST_TASK_WDT: rst = "Task WDT"; break;
+                    case ESP_RST_BROWNOUT: rst = "Brownout"; break;
+                    default: break;
+                  }
+                  lv_label_set_text_fmt(id(lbl_sys_rst), "Reset: %s", rst);
+                }
+                argus::set_hud_lux_label(id(lbl_lux), id(g_smoothed_lux), id(g_lux_fail_count) >= 3U);
+                argus::set_hud_backlight_label(id(lbl_bl), id(display_backlight).current_values.get_brightness(),
+                                               id(sw_auto_brightness).state, id(g_smoothed_lux));
+                // In case the status sensor reported before the HUD label existed
+                argus::set_hud_ha_link_label(id(lbl_net_ha), id(ha_connected_status).state);
+            - script.execute: script_update_hud_network_labels
+            - script.execute: script_refresh_temp_ui
+            - script.execute: update_radar_mode_display
+
+  - id: update_hud_live_diagnostics
+    mode: restart
+    then:
+      - if:
+          condition:
+            and:
+              - light.is_on: display_backlight
+              - lambda: "return !id(is_system_off) && id(page_hud)->is_showing();"
+          then:
+            - lambda: |-
+                static std::string s_occ_txt, s_tgt_txt, s_t1_txt, s_t2_txt, s_t3_txt, s_to_txt;
+                static std::string s_opt_txt, s_gain_txt, s_pwr_txt;
+                static uint32_t s_occ_hex = 0, s_pwr_hex = 0;
+
+                argus::set_hud_memory_labels(id(lbl_sys_heap), id(lbl_sys_psram));
+
+                const bool radar_up = id(g_radar_online);
+                const bool occupied = id(radar_occ).state;
+                const bool close = id(radar_close_interaction).state;
+                const std::string occ_str = !radar_up ? "Presence: OFFLINE (FAULT)"
+                    : (!occupied ? "Presence: CLEAR" : (close ? "Presence: DETECTED [INTERACT]" : "Presence: DETECTED [FAR]"));
+                const uint32_t occ_col = !radar_up ? 0xFF4444U : (close ? 0x00D1FFU : (occupied ? 0x00FF88U : 0xFF5555U));
+                argus::set_label_cached(id(lbl_occ), s_occ_txt, s_occ_hex, occ_str, occ_col);
+
+                if (!radar_up) {
+                  argus::set_text_cached(id(lbl_radar_targets), s_tgt_txt, "Targets: OFFLINE");
+                } else {
+                  const int cnt = id(radar_target_count).has_state() ? std::clamp(static_cast<int>(id(radar_target_count).state), 0, 3) : 0;
+                  const int still_cnt = id(radar_still_target_count).has_state() ? std::clamp(static_cast<int>(id(radar_still_target_count).state), 0, 3) : 0;
+                  const int mov_cnt = id(radar_moving_target_count).has_state() ? std::clamp(static_cast<int>(id(radar_moving_target_count).state), 0, 3) : 0;
+                  argus::set_text_cached(id(lbl_radar_targets), s_tgt_txt,
+                      str_sprintf("Targets: %d (Mov: %d, Still: %d)", cnt, mov_cnt, still_cnt));
+                }
+
+                auto fmt_tgt = [radar_up](int idx, esphome::sensor::Sensor *dist, esphome::sensor::Sensor *sx,
+                                          esphome::sensor::Sensor *sy, esphome::sensor::Sensor *sp) -> std::string {
+                  if (!radar_up) return str_sprintf("T%d: NO SIGNAL", idx);
+                  if (!dist->has_state() || std::isnan(dist->state) || dist->state <= 0.0f) return str_sprintf("T%d: -- (Inactive)", idx);
+                  return str_sprintf("T%d: %.2fm | X:%+.0f Y:%.0f | %+.0fmm/s", idx, dist->state / 1000.0f,
+                      sx->has_state() ? sx->state : 0.0f, sy->has_state() ? sy->state : 0.0f, sp->has_state() ? sp->state : 0.0f);
+                };
+                argus::set_text_cached(id(lbl_radar_t1), s_t1_txt, fmt_tgt(1, id(radar_t1_dist), id(radar_t1_x), id(radar_t1_y), id(radar_t1_speed)));
+                argus::set_text_cached(id(lbl_radar_t2), s_t2_txt, fmt_tgt(2, id(radar_t2_dist), id(radar_t2_x), id(radar_t2_y), id(radar_t2_speed)));
+                argus::set_text_cached(id(lbl_radar_t3), s_t3_txt, fmt_tgt(3, id(radar_t3_dist), id(radar_t3_x), id(radar_t3_y), id(radar_t3_speed)));
+
+                const float radar_timeout_s = id(radar_timeout_num).has_state() ? id(radar_timeout_num).state : 30.0f;
+                const std::string sleep_opt = std::string(id(sel_screen_sleep_delay).current_option());
+                argus::set_text_cached(id(lbl_radar_timeout), s_to_txt, str_sprintf("Timeout: %.0fs | Sleep: %s", radar_timeout_s, sleep_opt.c_str()));
+
+                argus::set_hud_lux_label(id(lbl_lux), id(g_smoothed_lux), id(g_lux_fail_count) >= 3U);
+                auto opt_val = [](esphome::sensor::Sensor *s) -> float {
+                  return (s->has_state() && !std::isnan(s->state)) ? s->state : 0.0f;
+                };
+                argus::set_text_cached(id(lbl_opt_raw), s_opt_txt, str_sprintf("Vis: %.0f | IR: %.0f | Full: %.0f",
+                    opt_val(id(tsl2591_visible)), opt_val(id(tsl2591_ir)), opt_val(id(tsl2591_full))));
+                const float gain = (id(tsl2591_gain).has_state() && !std::isnan(id(tsl2591_gain).state)) ? id(tsl2591_gain).state : 25.0f;
+                argus::set_text_cached(id(lbl_opt_gain), s_gain_txt, str_sprintf("Gain: %.0fX (Fixed) | Tint: 100ms", gain));
+
+                argus::set_hud_backlight_label(id(lbl_bl), id(display_backlight).current_values.get_brightness(),
+                                               id(sw_auto_brightness).state, id(g_smoothed_lux));
+
+                const bool sys_off = id(is_system_off);
+                argus::set_label_cached(id(lbl_net_power), s_pwr_txt, s_pwr_hex,
+                    sys_off ? "Power: OFF" : "Power: ACTIVE", sys_off ? 0xFF5555U : 0x00FF88U);
+            - script.execute: script_update_hud_network_labels
+
+  - id: script_sync_wireguard_mode
+    mode: restart
+    then:
+      - lambda: |-
+          if (!esphome::network::is_connected()) {
+            if (id(wg_tunnel)->is_enabled()) id(wg_tunnel)->disable();
+            return;
+          }
+          bool on_home_lan = false;
+          std::string cur_ssid = id(wifi_ssid_txt).state;
+          if (cur_ssid.empty() && esphome::wifi::global_wifi_component != nullptr) {
+            char ssid_buf[esphome::wifi::SSID_BUFFER_SIZE] = {0};
+            cur_ssid = esphome::wifi::global_wifi_component->wifi_ssid_to(ssid_buf);
+          }
+          if (cur_ssid == "${home_wifi_ssid}") on_home_lan = true;
+          for (const auto &ip : network::get_ip_addresses()) {
+            char ip_buf[network::IP_ADDRESS_BUFFER_SIZE];
+            ip.str_to(ip_buf);
+            if (std::strcmp(ip_buf, "${device_ip}") == 0) {
+              on_home_lan = true;
+              break;
+            }
+          }
+          if (on_home_lan) {
+            if (id(wg_tunnel)->is_enabled()) {
+              ESP_LOGI("network", "Home LAN active; disabling WireGuard tunnel.");
+              id(wg_tunnel)->disable();
+            }
+          } else if (!id(wg_tunnel)->is_enabled()) {
+            ESP_LOGI("network", "Remote network (%s) active; enabling WireGuard tunnel.", cur_ssid.empty() ? "unknown" : cur_ssid.c_str());
+            id(wg_tunnel)->enable();
+            id(wg_tunnel)->update();
+          } else if (!id(wg_tunnel)->is_peer_up()) {
+            id(wg_tunnel)->update();
+          }
+
+  - id: script_update_hud_network_labels
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: "return id(g_boot_completed) && id(page_hud)->is_showing();"
+          then:
+            - lambda: |-
+                const argus::WifiSnapshot net = argus::read_wifi_snapshot();
+                const bool has_ip = !net.ip.empty();
+                const std::string &state_ssid = id(wifi_ssid_txt).state;
+                const char *assoc_ssid = !state_ssid.empty() ? state_ssid.c_str() : net.live_ssid.c_str();
+
+                std::string wifi_text;
+                uint32_t wifi_hex = 0xFFFFFFU;
+                if (assoc_ssid[0] != '\0' && net.rssi != esphome::wifi::WIFI_RSSI_DISCONNECTED) {
+                  wifi_text = has_ip
+                      ? str_sprintf("WiFi: %s (%d dBm)", assoc_ssid, static_cast<int>(net.rssi))
+                      : str_sprintf("WiFi: %s (%d dBm) [L2]", assoc_ssid, static_cast<int>(net.rssi));
+                  if (!has_ip) wifi_hex = 0xFFD700U;
+                } else if (!state_ssid.empty() && id(wifi_rssi).has_state() && has_ip) {
+                  wifi_text = str_sprintf("WiFi: %s (%.0f dBm)", state_ssid.c_str(), id(wifi_rssi).state);
+                } else if (!net.target_ssid.empty()) {
+                  wifi_text = str_sprintf("WiFi: Try %s", net.target_ssid.c_str());
+                  wifi_hex = 0xFFD700U;
+                } else {
+                  wifi_text = "WiFi: Scanning...";
+                  wifi_hex = 0xFFD700U;
+                }
+
+                std::string ip_text;
+                uint32_t ip_hex = 0xFFFFFFU;
+                const int disc_reason = __atomic_load_n(&id(g_wifi_last_disc_reason), __ATOMIC_RELAXED);
+                const unsigned long disc_count = static_cast<unsigned long>(
+                    __atomic_load_n(&id(g_wifi_last_disc_count), __ATOMIC_RELAXED));
+                if (has_ip) {
+                  ip_text = str_sprintf("IP: %s", net.ip.c_str());
+                } else if (!net.live_ssid.empty()) {
+                  ip_text = "IP: 0.0.0.0 (DHCP...)";
+                  ip_hex = 0xFFD700U;
+                } else if (disc_reason != 0) {
+                  ip_hex = 0xFF5555U;
+                  ip_text = argus::wifi_disc_text(disc_reason, disc_count);
+                } else {
+                  ip_text = "IP: 0.0.0.0 (Scanning...)";
+                  ip_hex = 0xFFD700U;
+                }
+
+                std::string wg_text;
+                uint32_t wg_hex = 0x888888U;
+                if (!has_ip || !esphome::network::is_connected()) {
+                  wg_text = "WG: Waiting (No IP)";
+                } else if (!id(wg_tunnel)->is_enabled()) {
+                  wg_text = "WG: Disabled (LAN)";
+                } else if (id(wg_tunnel)->is_peer_up()) {
+                  const time_t last_hs = id(wg_tunnel)->get_latest_handshake();
+                  if (last_hs > 0) {
+                    const time_t now_s = ::time(nullptr);
+                    wg_text = str_sprintf("WG: Up (HS: %llds ago)", (now_s > last_hs) ? static_cast<long long>(now_s - last_hs) : 0LL);
+                  } else {
+                    wg_text = "WG: Up (Connected)";
+                  }
+                  wg_hex = 0x00FF88U;
+                } else {
+                  wg_text = "WG: Handshaking...";
+                  wg_hex = 0xFFD700U;
+                }
+
+                static std::string s_last_wifi_txt, s_last_ip_txt, s_last_wg_txt;
+                static uint32_t s_last_wifi_hex = 0, s_last_ip_hex = 0, s_last_wg_hex = 0;
+                argus::set_label_cached(id(lbl_net_wifi), s_last_wifi_txt, s_last_wifi_hex, wifi_text, wifi_hex);
+                argus::set_label_cached(id(lbl_net_ip), s_last_ip_txt, s_last_ip_hex, ip_text, ip_hex);
+                argus::set_label_cached(id(lbl_net_wg), s_last_wg_txt, s_last_wg_hex, wg_text, wg_hex);

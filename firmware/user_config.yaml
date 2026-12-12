@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# User configuration substitutions for room names, entity IDs, and radar bounds.
+
+# Screen orientation in degrees: 0 is the panel's native way up, 180 turns the whole UI upside down
+display_rotation: "0"
+
+# Room Names (Displayed on Room Tabs & UI Labels)
+room_1_name: "MUDROOM"
+room_2_name: "ENTRANCE"
+room_3_name: "LIVING ROOM"
+room_4_name: "DINING ROOM"
+room_5_name: "KITCHEN"
+room_6_name: "OFFICE"
+
+# Room Lighting Entity IDs (Home Assistant light.* or switch.*)
+room_1_light: "light.mudroom_lights"
+room_2_light: "light.entrance_lights"
+room_3_light: "light.living_room_lights"
+room_4_light: "light.dining_room_lights"
+room_5_light: "light.kitchen_lights"
+room_6_light: "light.office_lights"
+
+# Group Lighting Entity IDs
+whole_house_light: "light.whole_house_lights"
+front_half_light: "light.front_half_lights"
+back_half_light: "light.back_half_lights"
+
+# Environmental, Climate & Media Entity IDs
+weather_entity: "weather.home"
+weather_humidity_entity: "sensor.openweathermap_humidity"
+weather_apparent_temp_entity: "sensor.openweathermap_apparent_temperature"
+weather_dew_point_entity: "sensor.openweathermap_dew_point_temperature"
+weather_rain_entity: "sensor.openweathermap_rain_intensity"
+weather_wind_entity: "sensor.openweathermap_wind_speed"
+weather_uv_entity: "sensor.openweathermap_uv_index"
+weather_cloud_entity: "sensor.openweathermap_cloud_coverage"
+climate_entity: "climate.home"
+media_player_entity: "media_player.argus_7_media_player"
+
+# LD2450 Hardware mmWave Radar Bounding Dimensions (mm)
+radar_x_min: "-2000"
+radar_x_max: "2000"
+radar_y_min: "-500"
+radar_y_max: "4000"
+
+# Battery Telemetry & ADC Hardware Mapping
+battery_adc_pin: "GPIO2"
+battery_divider_ratio: "2.0"
+has_battery: "true"
+
+# Home network. The WireGuard tunnel stays off while the device is on this SSID or holds device_ip.
+home_wifi_ssid: "Your_WiFi_SSID"
+device_ip: "192.168.1.50"
+lan_gateway: "192.168.1.1"
+lan_netmask: "255.255.255.0"
+lan_cidr: "192.168.1.0/24"
+wireguard_cidr: "10.10.0.0/24"
+timezone: "America/New_York"
+
+# Home Assistant and Music Assistant. Album art links that start with mass_public_url are
+# fetched from mass_base_url instead, because plain HTTP on the LAN is faster for the device.
+ha_base_url: "http://192.168.1.10:8123"
+mass_base_url: "http://192.168.1.10:8095"
+mass_public_url: "https://music.example.com"

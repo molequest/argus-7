@@ -1,0 +1,1482 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# I2S audio pipeline, MicroWakeWord, Assist voice pipeline, and album art
+
+# Wake word cutoff when quiet, and the most it can be raised to while media plays
+substitutions:
+  ww_cutoff: "0.86"
+  ww_cutoff_max: "0.92"
+  # Added to the cutoff while media or announcements play
+  ww_playback_boost: "0.02"
+  ww_gain: "3"
+  # Over media at or above ww_loud_volume, a wake word average rising past ww_onset dips the
+  # music by ww_preduck_db for ww_preduck_ms, so the rest of the phrase or a repeat is heard
+  ww_loud_volume: "0.70"
+  ww_onset: "0.40"
+  ww_preduck_db: "20"
+  ww_preduck_ms: "3000"
+  # The mic stays muted this long after the wake chime starts, so the chime cannot open
+  # Home Assistant's speech window before the user talks. The 0.30 s short chime starts about
+  # 0.1 s after the mute; a 1.1 s guard over the old 0.95 s chime cut off fast commands like "stop".
+  va_chime_guard_ms: "500"
+
+microphone:
+  - platform: i2s_audio
+    id: board_mic
+    i2s_audio_id: i2s_mic_bus
+    adc_type: external
+    i2s_din_pin: GPIO20
+    pdm: true
+    correct_dc_offset: true
+    channel: left
+    bits_per_sample: 16bit
+    sample_rate: 16000
+
+speaker:
+  - platform: i2s_audio
+    id: board_speaker
+    i2s_audio_id: i2s_spk_bus
+    dac_type: external
+    i2s_dout_pin: GPIO4
+    sample_rate: 48000
+    bits_per_sample: 16bit
+    channel: mono
+    buffer_duration: 60ms
+    timeout: 3000ms
+
+  - platform: mixer
+    id: mixing_speaker
+    output_speaker: board_speaker
+    num_channels: 1
+    source_speakers:
+      - id: announcement_spk_mixer_input
+        buffer_duration: 250ms
+        timeout: 150ms
+      - id: chime_spk_mixer_input
+        buffer_duration: 500ms
+        timeout: 300ms
+      - id: media_spk_mixer_input
+        buffer_duration: 60ms
+
+  - platform: resampler
+    id: announcement_resampler
+    output_speaker: announcement_spk_mixer_input
+    sample_rate: 48000
+    buffer_duration: 250ms
+
+  - platform: resampler
+    id: chime_resampler
+    output_speaker: chime_spk_mixer_input
+    sample_rate: 48000
+    buffer_duration: 500ms
+
+  - platform: resampler
+    id: media_resampler
+    output_speaker: media_spk_mixer_input
+    sample_rate: 48000
+    buffer_duration: 60ms
+
+# Sendspin (speaker_source + sendspin media source) was tried on 2026-12-04 and starved this board:
+# choppy audio, wake-word buffer overflows and screen lag, so the plain speaker player stays.
+media_player:
+  - platform: speaker
+    name: "Media Player"
+    id: argus_media_player
+    buffer_size: 32768
+    volume_initial: 50%
+    volume_increment: 5%
+    volume_max: 100%
+    on_state:
+      - script.execute: update_media_display
+      - script.execute: script_sync_ww_cutoff
+      - lambda: |-
+          const int cur_st = static_cast<int>(id(argus_media_player).state);
+          id(g_media_state_changed) = (cur_st != id(g_prev_media_player_state));
+          id(g_prev_media_player_state) = cur_st;
+
+      - if:
+          condition:
+            lambda: |-
+              const auto cur_st = id(argus_media_player).state;
+              return id(g_media_state_changed) && (cur_st == esphome::media_player::MEDIA_PLAYER_STATE_PLAYING);
+          then:
+            - media_player.stop: chime_media_player
+            - script.stop: va_post_end_failsafe
+            - script.execute: script_amp_unmute
+            - if:
+                condition:
+                  and:
+                    - lambda: "return !id(g_va_tts_spoken);"
+                    - not: voice_assistant.is_running
+                then:
+                  - if:
+                      condition:
+                        lambda: "return id(g_media_ducking_db) != 0;"
+                      then:
+                        - lambda: "id(g_media_ducking_db) = 0;"
+                        - mixer_speaker.apply_ducking:
+                            id: media_spk_mixer_input
+                            decibel_reduction: 0
+                            duration: 0.0s
+                  - script.execute:
+                      id: set_audio_pipeline_state
+                      lifecycle_state: "idle"
+            - if:
+                condition:
+                  and:
+                    - switch.is_on: sw_wake_word
+                    - lambda: "return !id(is_system_off) && !id(g_album_art_fetching);"
+                    - api.connected:
+                    - not: voice_assistant.is_running
+                    - not: micro_wake_word.is_running
+                then:
+                  - micro_wake_word.start:
+                  - lambda: 'argus::set_label(id(lbl_va_status), "State: Ready (Idle)", 0x4488AAU);'
+
+      - if:
+          condition:
+            lambda: |-
+              return id(g_media_state_changed) &&
+                     (id(argus_media_player).state == esphome::media_player::MEDIA_PLAYER_STATE_PAUSED);
+          then:
+            - if:
+                condition:
+                  not: voice_assistant.is_running
+                then:
+                  - lambda: "id(g_media_ducking_db) = 96;"
+                  - mixer_speaker.apply_ducking:
+                      id: media_spk_mixer_input
+                      decibel_reduction: 96
+                      duration: 0.0s
+                  - script.execute: script_amp_standby
+                  - script.execute: script_rearm_wake_word
+
+      - if:
+          condition:
+            lambda: |-
+              return id(g_media_state_changed) &&
+                     (id(argus_media_player).state == esphome::media_player::MEDIA_PLAYER_STATE_IDLE);
+          then:
+            - lambda: "id(g_cast_gated) = false;"
+            - if:
+                condition:
+                  not: voice_assistant.is_running
+                then:
+                  - lambda: "id(g_media_ducking_db) = 96;"
+                  - mixer_speaker.apply_ducking:
+                      id: media_spk_mixer_input
+                      decibel_reduction: 96
+                      duration: 0.0s
+                  - speaker.stop: media_resampler
+            - script.execute: script_amp_standby
+            - lambda: |-
+                id(g_last_album_art_url).clear();
+                id(script_fetch_album_art).stop();
+                argus::reset_album_art_ui(id(imgAlbumArt), id(lblAlbumDefaultIcon), id(albumCoverImage));
+
+      - if:
+          condition:
+            lambda: |-
+              return id(g_media_state_changed) &&
+                     (id(argus_media_player).state == esphome::media_player::MEDIA_PLAYER_STATE_ANNOUNCING);
+          then:
+            - script.execute: script_amp_unmute
+            - if:
+                condition:
+                  and:
+                    - or:
+                        - not: voice_assistant.is_running
+                        - lambda: "return id(va_allow_speech);"
+                    - lambda: "return id(g_announcement_ducking_db) != 0;"
+                then:
+                  - lambda: "id(g_announcement_ducking_db) = 0;"
+                  - mixer_speaker.apply_ducking:
+                      id: announcement_spk_mixer_input
+                      decibel_reduction: 0
+                      duration: 0.0s
+
+      - if:
+          condition:
+            lambda: "return id(g_speaker_profile_party) && (id(argus_media_player).volume > 0.855f);"
+          then:
+            - media_player.volume_set:
+                id: argus_media_player
+                volume: 85%
+    media_pipeline:
+      speaker: media_resampler
+      format: WAV
+      num_channels: 1
+      sample_rate: 48000
+    announcement_pipeline:
+      speaker: announcement_resampler
+      format: NONE
+      num_channels: 1
+      sample_rate: 48000
+
+  - platform: speaker
+    id: chime_media_player
+    internal: true
+    announcement_pipeline:
+      speaker: chime_resampler
+      format: FLAC
+      num_channels: 1
+      sample_rate: 48000
+    files:
+      - id: sound_wake_chime
+        file: sounds/wake_word_short.flac
+      - id: sound_action_success
+        file: sounds/acknowledge.flac
+      - id: sound_error_chime
+        file: sounds/error_chime.flac
+      - id: sound_mute_on
+        file: sounds/mute_switch_on.flac
+      - id: sound_mute_off
+        file: sounds/mute_switch_off.flac
+      - id: sound_timer_finished
+        file: sounds/timer_finished.flac
+      - id: sound_jack_connected
+        file: sounds/jack_connected.flac
+
+# Gain 3 and an 8-frame (240 ms) window so short or distant sounds stay under the cutoff
+micro_wake_word:
+  id: mww
+  microphone:
+    microphone: board_mic
+    gain_factor: ${ww_gain}
+  models:
+    - model: ../firmware/models/okay_nabu/manifest.json
+      probability_cutoff: ${ww_cutoff}
+      sliding_window_size: 8
+  on_wake_word_detected:
+    - micro_wake_word.stop:
+    - script.execute:
+        id: script_start_va_session
+        wake_word_str: !lambda "return wake_word;"
+
+voice_assistant:
+  id: va
+  microphone: board_mic
+  speaker: announcement_resampler
+  use_wake_word: false
+  conversation_timeout: 0s
+  auto_gain: 15dBFS
+  noise_suppression_level: 2
+  volume_multiplier: 2.0
+
+  on_listening:
+    - script.execute:
+        id: set_audio_pipeline_state
+        lifecycle_state: "listening"
+    - lambda: |-
+        argus::set_label(id(lbl_va_status), "State: Listening...", 0x00E5FFU);
+        argus::set_label(id(lbl_va_banner), "LISTENING...", 0x00E5FFU);
+        id(va_had_error) = false;
+        id(g_va_tts_spoken) = false;
+        id(va_allow_speech) = true;
+        id(g_va_feedback_handled) = false;
+        id(g_va_completion_chime_fired) = false;
+    - script.execute: va_listen_watchdog
+
+  on_stt_vad_start:
+    - script.execute: va_listen_watchdog
+    - lambda: 'argus::set_label(id(lbl_va_banner), "RECEIVING SPEECH...", 0x00FF88U);'
+
+  on_stt_vad_end:
+    - script.stop: va_listen_watchdog
+    - script.execute: va_process_watchdog
+    - lambda: |-
+        argus::set_label(id(lbl_va_status), "State: Processing...", 0xFFD700U);
+        argus::set_label(id(lbl_va_banner), "PROCESSING...", 0xFFD700U);
+
+  on_stt_end:
+    - script.stop: va_listen_watchdog
+    - lambda: |-
+        argus::set_label(id(lbl_va_status), "State: Intent Resolved", 0x00FF88U);
+        const std::string line = str_sprintf("Heard: \"%s\"", x.c_str());
+        if (id(lbl_va_heard) != nullptr) lv_label_set_text(id(lbl_va_heard), line.c_str());
+        argus::set_label(id(lbl_va_banner), line.c_str(), 0x00FF88U);
+
+  on_tts_start:
+    - script.stop: va_process_watchdog
+    - lambda: |-
+        std::string resp = argus::fold_reply(x);
+        const std::size_t start = resp.find_first_not_of(" \t\r\n");
+        if (start != std::string::npos) resp = resp.substr(start);
+
+        // Play and shuffle confirmations contain the song name, so they are not checked for refusals
+        const bool is_music = (resp.rfind("now playing", 0U) == 0U ||
+                               resp.rfind("now shuffling", 0U) == 0U ||
+                               resp.rfind("playing ", 0U) == 0U ||
+                               resp.rfind("shuffling ", 0U) == 0U);
+
+        constexpr const char *refusal_phrases[] = {
+          "sorry", "i cannot", "i can't", "i could not", "i couldn't",
+          "i don't know", "i do not know", "which device", "which one",
+          "unable", "not able", "failed", "failure", "couldn't find",
+          "could not find", "didn't find", "did not find", "not found",
+          "no device", "nothing is playing", "not sure", "unexpected error",
+          "error", "unavailable", "not aware", "command not recognized",
+          "didn't catch that"
+        };
+        bool had_err = false;
+        if (!is_music) {
+          // Blank the current title and artist, so a song named "Sorry" or "Error" is not read as a refusal
+          std::string scan = resp;
+          for (esphome::text_sensor::TextSensor *ts : {id(ha_media_title), id(ha_media_artist)}) {
+            if (ts != nullptr && ts->has_state()) argus::blank_name(scan, argus::fold_reply(ts->state));
+          }
+          for (const char *phrase : refusal_phrases) {
+            if (argus::has_phrase(scan, phrase)) {
+              had_err = true;
+              break;
+            }
+          }
+        }
+
+        const std::string mode = id(sel_voice_response_mode).current_option();
+        id(va_had_error) = had_err;
+        id(g_va_feedback_handled) = true;
+
+        if (mode == "Always Speak (Full TTS)") {
+          id(va_allow_speech) = true;
+        } else if (mode == "Chimes Only (Silent TTS)") {
+          id(va_allow_speech) = false;
+          id(script_va_completion_chime).execute(had_err);
+        } else if (had_err) {
+          id(va_allow_speech) = true;
+        } else {
+          bool matches_action_prefix = false;
+          if (!is_music) {
+            if (resp.rfind("[chime]", 0U) == 0U) {
+              matches_action_prefix = true;
+            } else {
+              constexpr const char *action_prefixes[] = {
+                "turned on ", "turned off ", "turning on ", "turning off ",
+                "switched on ", "switched off ", "switching on ", "switching off ",
+                "i turned on ", "i turned off ", "i've turned on ", "i've turned off ",
+                "i switched on ", "i switched off ", "i've switched on ", "i've switched off ",
+                "toggled ", "toggling ", "i toggled ", "i've toggled ",
+                "set the thermostat ", "set the temperature ", "set temperature ",
+                "set the brightness ", "set brightness ", "set the color ", "set color ",
+                "set the volume ", "set volume ", "set position ",
+                "opened the ", "closed the ", "locked the ", "unlocked the ",
+                "dimmed ", "brightened ", "paused ", "resumed ", "stopped ",
+                "muted ", "unmuted "
+              };
+              for (const char *pref : action_prefixes) {
+                if (resp.rfind(pref, 0U) == 0U) {
+                  matches_action_prefix = true;
+                  break;
+                }
+              }
+              if (!matches_action_prefix && resp.length() <= 8U) {
+                constexpr const char *short_aff[] = {"done", "done.", "ok", "ok.", "okay", "okay."};
+                for (const char *aff : short_aff) {
+                  if (resp == aff) {
+                    matches_action_prefix = true;
+                    break;
+                  }
+                }
+              }
+            }
+          }
+
+          if (matches_action_prefix) {
+            id(va_allow_speech) = false;
+            id(script_va_completion_chime).execute(false);
+          } else {
+            id(va_allow_speech) = true;
+            id(g_va_completion_chime_fired) = true;
+          }
+        }
+
+        id(g_va_tts_spoken) = id(va_allow_speech);
+
+        const std::string assist_line = str_sprintf("Assist: \"%s\"", argus::sanitize_line(x).c_str());
+        if (id(lbl_va_resp) != nullptr) lv_label_set_text(id(lbl_va_resp), assist_line.c_str());
+        argus::set_label(id(lbl_va_banner), assist_line.c_str(), id(va_had_error) ? 0xFF4444U : 0x00FF88U);
+    - if:
+        condition:
+          lambda: "return !id(va_allow_speech);"
+        then:
+          - speaker.stop: announcement_resampler
+          - mixer_speaker.apply_ducking:
+              id: announcement_spk_mixer_input
+              decibel_reduction: 96
+              duration: 0.0s
+          - script.execute:
+              id: set_audio_pipeline_state
+              lifecycle_state: "action_silent"
+          - lambda: 'argus::set_label(id(lbl_va_status), "State: Executing...", 0x00FF88U);'
+        else:
+          - script.execute:
+              id: set_audio_pipeline_state
+              lifecycle_state: "tts_spoken"
+          - lambda: |-
+              argus::set_label(id(lbl_va_status),
+                               id(va_had_error) ? "State: Error / Refusal" : "State: Speaking...",
+                               id(va_had_error) ? 0xFF4444U : 0x00FF88U);
+
+  on_tts_stream_start:
+    - script.stop: va_process_watchdog
+    - if:
+        condition:
+          and:
+            - lambda: 'return id(sel_voice_response_mode).current_option() != "Chimes Only (Silent TTS)";'
+            - lambda: "return id(va_allow_speech);"
+        then:
+          - script.execute: script_amp_unmute
+          - script.execute:
+              id: set_audio_pipeline_state
+              lifecycle_state: "tts_spoken"
+        else:
+          - speaker.stop: announcement_resampler
+          - mixer_speaker.apply_ducking:
+              id: announcement_spk_mixer_input
+              decibel_reduction: 96
+              duration: 0.0s
+          - script.execute:
+              id: set_audio_pipeline_state
+              lifecycle_state: "action_silent"
+
+  on_tts_stream_end:
+    - delay: 100ms
+    - if:
+        condition:
+          lambda: "return !argus::is_media_busy(id(argus_media_player).state);"
+        then:
+          - script.execute: script_amp_standby
+    - globals.set:
+        id: g_va_tts_spoken
+        value: 'false'
+    - script.execute:
+        id: set_audio_pipeline_state
+        lifecycle_state: "restoring"
+    - wait_until:
+        timeout: 300ms
+        condition:
+          not: voice_assistant.is_running
+    - if:
+        condition:
+          not: voice_assistant.is_running
+        then:
+          - script.execute: script_va_set_idle_ui
+          - script.execute: script_rearm_wake_word
+          - if:
+              condition:
+                binary_sensor.is_off: radar_occ
+              then:
+                - script.execute: screen_sleep_timer
+
+  on_end:
+    - script.stop: va_listen_watchdog
+    - script.stop: va_process_watchdog
+    - if:
+        condition:
+          lambda: "return !id(g_va_tts_spoken) && !id(g_va_feedback_handled) && !id(g_va_completion_chime_fired);"
+        then:
+          - globals.set:
+              id: g_va_feedback_handled
+              value: 'true'
+          - script.execute:
+              id: script_va_completion_chime
+              is_error: !lambda "return id(va_had_error);"
+    - if:
+        condition:
+          lambda: "return !id(g_va_tts_spoken);"
+        then:
+          - script.execute:
+              id: set_audio_pipeline_state
+              lifecycle_state: "restoring"
+          - if:
+              condition:
+                lambda: "return !argus::is_media_busy(id(argus_media_player).state);"
+              then:
+                - script.execute: script_amp_standby
+          - script.execute: script_va_set_idle_ui
+          - if:
+              condition:
+                voice_assistant.is_running:
+              then:
+                - voice_assistant.stop:
+                - wait_until:
+                    timeout: 1500ms
+                    condition:
+                      not: voice_assistant.is_running
+          - script.execute: script_rearm_wake_word
+    - if:
+        condition:
+          binary_sensor.is_off: radar_occ
+        then:
+          - script.execute: screen_sleep_timer
+    - script.execute: va_post_end_failsafe
+
+  on_error:
+    - script.stop: va_listen_watchdog
+    - script.stop: va_process_watchdog
+    - globals.set:
+        id: g_va_tts_spoken
+        value: 'false'
+    - script.execute:
+        id: set_audio_pipeline_state
+        lifecycle_state: "restoring"
+    - if:
+        condition:
+          lambda: "return !id(g_va_feedback_handled) && !id(g_va_completion_chime_fired);"
+        then:
+          - globals.set:
+              id: g_va_feedback_handled
+              value: 'true'
+          - script.execute:
+              id: script_va_completion_chime
+              is_error: true
+    - globals.set:
+        id: va_had_error
+        value: 'true'
+    - lambda: |-
+        const std::string err_line = str_sprintf("Err: %s", argus::sanitize_line(message).c_str());
+        argus::set_label(id(lbl_va_status), err_line.c_str(), 0xFF4444U);
+        argus::set_label(id(lbl_va_banner), "Voice: Error", 0xFF5555U);
+        argus::set_label(id(lbl_va_duck), "Ducking: 0 dB (Normal)", 0x88AAFFU);
+    - if:
+        condition:
+          voice_assistant.is_running:
+        then:
+          - voice_assistant.stop:
+          - wait_until:
+              timeout: 1500ms
+              condition:
+                not: voice_assistant.is_running
+    - script.execute: script_rearm_wake_word
+    - script.execute: script_va_reset_idle_labels
+    - if:
+        condition:
+          binary_sensor.is_off: radar_occ
+        then:
+          - script.execute: screen_sleep_timer
+    - script.execute: va_post_end_failsafe
+
+  on_timer_finished:
+    - script.execute: script_timer_finished_alert
+
+http_request:
+  id: ha_http_client
+  timeout: 1500ms
+  buffer_size_rx: 2048
+  follow_redirects: true
+
+image:
+  - platform: online_image
+    id: current_album_art
+    format: AUTO
+    type: RGB565
+    resize: 75x75
+    buffer_size: 32768
+    http_request_id: ha_http_client
+    url: "${ha_base_url}/static/icons/favicon.ico"
+    on_download_finished:
+      - lambda: "id(g_album_art_fetching) = false;"
+      - if:
+          condition:
+            lambda: |-
+              const auto local_st = id(argus_media_player).state;
+              const std::string &ha_st = id(ha_media_state).has_state() ? id(ha_media_state).state : "";
+              const bool is_paused = (local_st == esphome::media_player::MEDIA_PLAYER_STATE_PAUSED) || (ha_st == "paused");
+              const bool is_playing = !is_paused && ((local_st == esphome::media_player::MEDIA_PLAYER_STATE_PLAYING) || (ha_st == "playing"));
+              return is_playing || is_paused;
+          then:
+            - lambda: |-
+                if (id(albumCoverImage) != nullptr) {
+                  lv_obj_set_style_border_width(id(albumCoverImage), 0, LV_PART_MAIN);
+                  lv_obj_set_style_radius(id(albumCoverImage), 8, LV_PART_MAIN);
+                  lv_obj_set_style_clip_corner(id(albumCoverImage), true, LV_PART_MAIN);
+                }
+                if (id(imgAlbumArt) != nullptr) {
+                  lv_image_set_src(id(imgAlbumArt), id(current_album_art));
+                  lv_obj_set_style_radius(id(imgAlbumArt), 8, LV_PART_MAIN);
+                  lv_obj_set_style_clip_corner(id(imgAlbumArt), true, LV_PART_MAIN);
+                  lv_obj_move_foreground(id(imgAlbumArt));
+                  lv_obj_set_hidden(id(imgAlbumArt), false);
+                }
+                if (id(lblAlbumDefaultIcon) != nullptr) {
+                  lv_obj_set_hidden(id(lblAlbumDefaultIcon), true);
+                }
+                id(g_last_album_art_url) = id(g_pending_album_art_url);
+            - script.execute: script_rearm_wake_word
+          else:
+            - lambda: |-
+                id(g_last_album_art_url).clear();
+                argus::reset_album_art_ui(id(imgAlbumArt), id(lblAlbumDefaultIcon), id(albumCoverImage));
+    on_error:
+      - lambda: |-
+          id(g_album_art_fetching) = false;
+          id(g_last_album_art_url).clear();
+          argus::reset_album_art_ui(id(imgAlbumArt), id(lblAlbumDefaultIcon), id(albumCoverImage));
+      - script.execute: script_rearm_wake_word
+
+select:
+  - platform: template
+    name: "Speaker Profile"
+    id: sel_speaker_profile
+    icon: "mdi:speaker-multiple"
+    entity_category: config
+    options:
+      - "Standard Internal (8Ω)"
+      - "Party / Hi-Fi (4Ω)"
+    initial_option: "Standard Internal (8Ω)"
+    optimistic: true
+    restore_value: true
+    set_action:
+      - if:
+          condition:
+            lambda: 'return x == "Party / Hi-Fi (4Ω)";'
+          then:
+            - script.execute: script_speaker_profile_party
+          else:
+            - script.execute: script_speaker_profile_business
+
+  - platform: template
+    name: "Voice Response Mode"
+    id: sel_voice_response_mode
+    icon: "mdi:account-tie-voice"
+    entity_category: config
+    options:
+      - "Always Speak (Full TTS)"
+      - "Smart (Chime for Actions, Speak Answers)"
+      - "Chimes Only (Silent TTS)"
+    initial_option: "Always Speak (Full TTS)"
+    optimistic: true
+    restore_value: true
+    set_action:
+      - lambda: |-
+          if (x == "Chimes Only (Silent TTS)") {
+            id(announcement_resampler).set_mute_state(true);
+            id(announcement_resampler).stop();
+            argus::set_label(id(lbl_va_tts), "Voice Response: Chimes Only", 0x888888U);
+          } else if (x == "Always Speak (Full TTS)") {
+            id(announcement_resampler).set_mute_state(false);
+            argus::set_label(id(lbl_va_tts), "Voice Response: Always Speak", 0x00FF88U);
+          } else {
+            id(announcement_resampler).set_mute_state(false);
+            argus::set_label(id(lbl_va_tts), "Voice Response: Smart", 0x00E5FFU);
+          }
+
+number:
+  - platform: template
+    name: "Wake Word Probability Cutoff"
+    id: num_ww_cutoff
+    icon: "mdi:account-voice"
+    min_value: ${ww_cutoff}
+    max_value: ${ww_cutoff_max}
+    step: 0.01
+    initial_value: ${ww_cutoff}
+    restore_value: false
+    optimistic: true
+    internal: true
+    # on_value runs after the new state is stored; set_action would sync the old value
+    on_value:
+      - script.execute: script_sync_ww_cutoff
+
+  - platform: template
+    name: "Voice Assistant Listen Timeout"
+    id: num_va_listen_timeout
+    icon: "mdi:clock-alert"
+    unit_of_measurement: "s"
+    min_value: 4
+    max_value: 15
+    step: 1
+    initial_value: 6
+    restore_value: false
+    optimistic: true
+    internal: true
+
+switch:
+  - platform: template
+    name: "Wake Word"
+    id: sw_wake_word
+    icon: "mdi:account-voice"
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    entity_category: config
+    turn_on_action:
+      - script.execute: script_rearm_wake_word
+      - if:
+          condition:
+            lambda: "return id(g_boot_completed);"
+          then:
+            - script.execute:
+                id: script_play_ui_chime
+                chime_id: 1
+      - lambda: |-
+          const auto models = id(mww).get_wake_words();
+          const float cutoff = models.empty() ? ${ww_cutoff}f : models.front()->get_probability_cutoff() / 255.0f;
+          argus::set_label(id(lbl_va_wake), str_sprintf("Wake Word: Okay Nabu (%.2f)", cutoff).c_str(), 0xFFFFFFU);
+          argus::set_label(id(lbl_va_status), "State: Ready (Idle)", 0x4488AAU);
+          argus::set_label(id(lbl_va_banner), "Voice: Ready (Okay Nabu)", 0x00D1FFU);
+    turn_off_action:
+      - micro_wake_word.stop:
+      - if:
+          condition:
+            lambda: "return id(g_boot_completed);"
+          then:
+            - script.execute:
+                id: script_play_ui_chime
+                chime_id: 0
+      - lambda: |-
+          argus::set_label(id(lbl_va_wake), "Wake Word: Disabled (Muted)", 0x888888U);
+          argus::set_label(id(lbl_va_status), "State: Muted", 0x888888U);
+          argus::set_label(id(lbl_va_banner), "Voice: Muted", 0xFF5555U);
+
+button:
+  - platform: template
+    name: "Push to Talk"
+    icon: "mdi:microphone"
+    on_press:
+      - if:
+          condition:
+            voice_assistant.is_running:
+          then:
+            - script.execute: script_cancel_voice_assistant
+          else:
+            - if:
+                condition:
+                  and:
+                    - lambda: "return !id(is_system_off);"
+                    - api.connected:
+                then:
+                  - micro_wake_word.stop:
+                  - globals.set:
+                      id: g_va_completion_chime_fired
+                      value: 'false'
+                  - delay: 60ms
+                  - voice_assistant.start:
+                      silence_detection: true
+
+interval:
+  # Over loud media, dip it when the wake word model starts to hear "Okay Nabu" (see script_ww_preduck)
+  - interval: 100ms
+    then:
+      - lambda: |-
+          const uint32_t onsets = id(mww).get_onset_count();
+          if (onsets == id(g_ww_onsets_seen)) return;
+          id(g_ww_onsets_seen) = onsets;
+          const float vol = id(argus_media_player).volume;
+          const bool loud = id(argus_media_player).state == esphome::media_player::MEDIA_PLAYER_STATE_PLAYING &&
+                            vol >= ${ww_loud_volume}f;
+          ESP_LOGD("voice", "Wake word onset at volume %.2f%s", vol, loud ? ", dipping media" : "");
+          if (loud && id(g_media_ducking_db) == 0 && id(mww).is_running() && !id(va).is_running()) {
+            id(script_ww_preduck).execute();
+          }
+
+  # Self-healing wake-word watchdog and album art fetch expiry
+  - interval: 2s
+    then:
+      - lambda: |-
+          if (id(board_mic).get_mute_state() && !id(va_chime_guard).is_running()) {
+            ESP_LOGW("voice", "Mic was left muted after the wake chime; unmuting");
+            id(board_mic).set_mute_state(false);
+          }
+          if (id(g_album_art_fetching) && (millis() - id(g_album_art_fetch_ms) > 8000U)) {
+            ESP_LOGW("media", "Album art fetch lock exceeded 8s; clearing stale lock.");
+            id(g_album_art_fetching) = false;
+          }
+      - if:
+          condition:
+            and:
+              - switch.is_on: sw_wake_word
+              - lambda: "return !id(is_system_off) && !id(g_album_art_fetching);"
+              - api.connected:
+              - not: voice_assistant.is_running
+              - not: micro_wake_word.is_running
+          then:
+            - micro_wake_word.start:
+            - script.execute: script_va_set_idle_ui
+
+script:
+  - id: script_rearm_wake_word
+    mode: restart
+    then:
+      - if:
+          condition:
+            and:
+              - switch.is_on: sw_wake_word
+              - lambda: "return !id(is_system_off) && !id(g_album_art_fetching);"
+              - api.connected:
+              - not: voice_assistant.is_running
+              - not: micro_wake_word.is_running
+          then:
+            - micro_wake_word.start:
+
+  - id: script_va_set_idle_ui
+    mode: restart
+    then:
+      - lambda: |-
+          const bool ww_on = id(sw_wake_word).state;
+          argus::set_label(id(lbl_va_status), ww_on ? "State: Ready (Idle)" : "State: Muted", 0x4488AAU);
+          argus::set_label(id(lbl_va_banner), ww_on ? "Voice: Ready (Okay Nabu)" : "Voice: Muted", 0x00D1FFU);
+
+  - id: script_start_va_session
+    mode: restart
+    parameters:
+      wake_word_str: string
+    then:
+      - script.stop: script_ww_preduck
+      - globals.set:
+          id: g_va_completion_chime_fired
+          value: 'false'
+      - if:
+          condition:
+            and:
+              - lambda: "return !id(is_system_off);"
+              - api.connected:
+          then:
+            - if:
+                condition:
+                  lambda: "return id(argus_media_player).state == esphome::media_player::MEDIA_PLAYER_STATE_PLAYING;"
+                then:
+                  - lambda: "id(g_media_ducking_db) = 35;"
+                  - mixer_speaker.apply_ducking:
+                      id: media_spk_mixer_input
+                      decibel_reduction: 35
+                      duration: 0.0s
+            - if:
+                condition:
+                  light.is_off: display_backlight
+                then:
+                  - script.execute: wake_screen
+            - lambda: |-
+                argus::set_label(id(lbl_va_status), "State: Listening...", 0x00E5FFU);
+                argus::set_label(id(lbl_va_banner), "LISTENING...", 0x00E5FFU);
+                argus::set_label(id(lbl_va_duck), "Ducking: -35 dB (Active)", 0xFFD700U);
+            # Without echo cancellation the mic hears the chime, which opened the speech window and cut commands short
+            - microphone.mute: board_mic
+            - script.execute: va_chime_guard
+            - script.execute: script_wake_chime
+            - delay: 180ms
+            - if:
+                condition:
+                  lambda: "return wake_word_str.empty();"
+                then:
+                  - voice_assistant.start:
+                else:
+                  - voice_assistant.start:
+                      wake_word: !lambda "return wake_word_str;"
+          else:
+            - script.execute: script_va_no_conn_alert
+
+  - id: script_fetch_album_art
+    mode: restart
+    parameters:
+      full_url: string
+    then:
+      - delay: 1500ms
+      - if:
+          condition:
+            and:
+              - api.connected:
+              - lambda: |-
+                  if (id(wg_tunnel)->is_enabled() && !id(wg_tunnel)->is_peer_up()) return false;
+                  const auto st = id(argus_media_player).state;
+                  return st == esphome::media_player::MEDIA_PLAYER_STATE_PLAYING ||
+                         st == esphome::media_player::MEDIA_PLAYER_STATE_PAUSED;
+          then:
+            - if:
+                condition:
+                  micro_wake_word.is_running:
+                then:
+                  - micro_wake_word.stop:
+                  - delay: 20ms
+            - lambda: |-
+                id(g_album_art_fetch_ms) = millis();
+                id(g_album_art_fetching) = true;
+                if (full_url != id(g_pending_album_art_url)) {
+                  id(g_pending_album_art_url) = full_url;
+                  id(current_album_art).set_url(full_url);
+                }
+                id(current_album_art).update();
+
+  # While media or announcements play: a small cutoff boost against speaker bleed. A boost that grew with
+  # volume (up to 0.92), and dropping the mic gain to 1 when loud, both made the wake word harder to trigger.
+  - id: script_sync_ww_cutoff
+    mode: restart
+    then:
+      - lambda: |-
+          const float base = std::clamp(id(num_ww_cutoff).has_state() ? id(num_ww_cutoff).state : ${ww_cutoff}f,
+                                        ${ww_cutoff}f, ${ww_cutoff_max}f);
+          const bool busy = argus::is_media_busy(id(argus_media_player).state);
+          const float effective = busy ? std::min(${ww_cutoff_max}f, base + ${ww_playback_boost}f) : base;
+          const uint8_t quantized = static_cast<uint8_t>(std::clamp(roundf(effective * 255.0f), 0.0f, 255.0f));
+          const uint8_t onset = static_cast<uint8_t>(roundf(${ww_onset}f * 255.0f));
+          bool changed = false;
+          for (esphome::micro_wake_word::WakeWordModel *m : id(mww).get_wake_words()) {
+            if (m == nullptr) continue;
+            if (m->get_onset_threshold() != onset) m->set_onset_threshold(onset);
+            if (m->get_probability_cutoff() != quantized) {
+              m->set_probability_cutoff(quantized);
+              changed = true;
+            }
+          }
+          if (!changed) return;
+          ESP_LOGD("voice", "Wake word cutoff %.2f (base %.2f, media busy %s)",
+                   quantized / 255.0f, base, busy ? "yes" : "no");
+          if (id(sw_wake_word).state) {
+            argus::set_label(id(lbl_va_wake), str_sprintf("Wake Word: Okay Nabu (%.2f)", quantized / 255.0f).c_str(), 0xFFFFFFU);
+          }
+
+  # Unmutes the mic once the wake chime has played out (see va_chime_guard_ms)
+  - id: va_chime_guard
+    mode: restart
+    then:
+      - delay: ${va_chime_guard_ms}ms
+      - microphone.unmute: board_mic
+
+  # Dips loud media after a wake word onset, so the rest of "Okay Nabu" or a repeat clears the speaker bleed
+  - id: script_ww_preduck
+    mode: restart
+    then:
+      - lambda: |-
+          id(g_media_ducking_db) = ${ww_preduck_db};
+          id(media_spk_mixer_input)->apply_ducking(${ww_preduck_db}, 0U);
+          argus::set_label(id(lbl_va_duck), "Ducking: -${ww_preduck_db} dB (Wake?)", 0xFFD700U);
+      - delay: ${ww_preduck_ms}ms
+      - if:
+          condition:
+            lambda: "return id(g_media_ducking_db) == ${ww_preduck_db} && !id(va).is_running();"
+          then:
+            - lambda: |-
+                id(g_media_ducking_db) = 0;
+                id(media_spk_mixer_input)->apply_ducking(0, 500U);
+                argus::set_label(id(lbl_va_duck), "Ducking: 0 dB (Normal)", 0x88AAFFU);
+
+  - id: script_amp_unmute
+    mode: restart
+    then:
+      - lambda: |-
+          if (id(g_speaker_muted)) return;
+          argus::stc8_write(id(bus_a), 248U, "amp_unmute");
+          gpio_set_pull_mode(GPIO_NUM_4, GPIO_FLOATING);
+          gpio_set_pull_mode(GPIO_NUM_5, GPIO_FLOATING);
+          gpio_set_pull_mode(GPIO_NUM_6, GPIO_FLOATING);
+
+  - id: script_amp_standby
+    mode: restart
+    then:
+      - delay: 100ms
+      - wait_until:
+          timeout: 4s
+          condition:
+            lambda: |-
+              return !argus::is_media_busy(id(argus_media_player).state) &&
+                     !argus::is_media_busy(id(chime_media_player).state) &&
+                     !id(g_va_tts_spoken);
+      - delay: 100ms
+      - if:
+          condition:
+            lambda: |-
+              return !argus::is_media_busy(id(argus_media_player).state) &&
+                     !argus::is_media_busy(id(chime_media_player).state) &&
+                     !id(g_va_tts_spoken);
+          then:
+            - lambda: |-
+                argus::stc8_write(id(bus_a), 249U, "amp_standby");
+                gpio_set_pull_mode(GPIO_NUM_4, GPIO_PULLDOWN_ONLY);
+                gpio_set_pull_mode(GPIO_NUM_5, GPIO_PULLDOWN_ONLY);
+                gpio_set_pull_mode(GPIO_NUM_6, GPIO_PULLDOWN_ONLY);
+
+  - id: set_audio_pipeline_state
+    mode: restart
+    parameters:
+      lifecycle_state: string
+    then:
+      - lambda: |-
+          uint8_t ann_db = 96;
+          bool change_media = false;
+          uint8_t media_db = 0;
+          uint32_t media_dur_ms = 0;
+          const char *duck_txt = nullptr;
+          uint32_t duck_col = 0x88AAFFU;
+
+          if (lifecycle_state == "listening") {
+            if (!id(g_cast_gated)) { change_media = true; media_db = 35; }
+            duck_txt = "Ducking: -35 dB (Active)";
+            duck_col = 0xFFD700U;
+          } else if (lifecycle_state == "tts_spoken") {
+            ann_db = 0;
+            if (!id(g_cast_gated)) { change_media = true; media_db = 35; media_dur_ms = 200U; }
+            duck_txt = "Ducking: -35 dB (TTS)";
+            duck_col = 0xFFD700U;
+          } else if (lifecycle_state == "action_silent") {
+            if (id(g_cast_gated)) {
+              change_media = true; media_db = 96; media_dur_ms = 20U;
+            } else if (id(argus_media_player).state == esphome::media_player::MEDIA_PLAYER_STATE_PLAYING) {
+              change_media = true; media_db = 0; media_dur_ms = 200U;
+            }
+          } else if (lifecycle_state == "idle" || lifecycle_state == "restoring") {
+            if (id(g_cast_gated)) {
+              change_media = true; media_db = 96; media_dur_ms = 20U;
+            } else {
+              change_media = true; media_db = 0; media_dur_ms = 250U;
+            }
+            duck_txt = "Ducking: 0 dB (Normal)";
+          } else {
+            return;
+          }
+
+          if (id(g_announcement_ducking_db) != ann_db) {
+            id(g_announcement_ducking_db) = ann_db;
+            id(announcement_spk_mixer_input)->apply_ducking(ann_db, 0U);
+          }
+          if (change_media && id(g_media_ducking_db) != media_db) {
+            id(g_media_ducking_db) = media_db;
+            id(media_spk_mixer_input)->apply_ducking(media_db, media_dur_ms);
+          }
+          if (duck_txt != nullptr) {
+            argus::set_label(id(lbl_va_duck), duck_txt, duck_col);
+          }
+
+  - id: script_va_no_conn_alert
+    mode: restart
+    then:
+      - lambda: 'argus::set_label(id(lbl_va_status), "Err: No HA Conn", 0xFF4444U);'
+      - script.execute:
+          id: script_va_completion_chime
+          is_error: true
+      - delay: 3s
+      - lambda: 'argus::set_label(id(lbl_va_status), "State: Disconnected", 0x4488AAU);'
+      - script.execute: script_rearm_wake_word
+
+  - id: va_post_end_failsafe
+    mode: restart
+    then:
+      - delay: 12s
+      - if:
+          condition:
+            lambda: "return id(argus_media_player).state == esphome::media_player::MEDIA_PLAYER_STATE_PLAYING;"
+          then:
+            - script.stop: va_post_end_failsafe
+      - if:
+          condition:
+            lambda: "return id(g_va_tts_spoken);"
+          then:
+            - globals.set:
+                id: g_va_tts_spoken
+                value: 'false'
+            - script.execute:
+                id: set_audio_pipeline_state
+                lifecycle_state: "restoring"
+      - if:
+          condition:
+            voice_assistant.is_running:
+          then:
+            - voice_assistant.stop:
+            - wait_until:
+                timeout: 1500ms
+                condition:
+                  not: voice_assistant.is_running
+      - if:
+          condition:
+            and:
+              - switch.is_on: sw_wake_word
+              - lambda: "return !id(is_system_off) && !id(g_album_art_fetching);"
+              - api.connected:
+              - not: voice_assistant.is_running
+              - not: micro_wake_word.is_running
+          then:
+            - micro_wake_word.start:
+            - lambda: 'argus::set_label(id(lbl_va_status), "State: Ready (Idle)", 0x4488AAU);'
+
+  - id: script_va_reset_idle_labels
+    mode: restart
+    then:
+      - delay: 1500ms
+      - if:
+          condition:
+            not: voice_assistant.is_running
+          then:
+            - script.execute: script_va_set_idle_ui
+
+  - id: script_cancel_voice_assistant
+    mode: restart
+    then:
+      - script.stop: va_listen_watchdog
+      - script.stop: va_process_watchdog
+      - script.stop: va_post_end_failsafe
+      - globals.set:
+          id: g_va_tts_spoken
+          value: 'false'
+      - speaker.stop: announcement_resampler
+      - voice_assistant.stop:
+      - script.execute:
+          id: set_audio_pipeline_state
+          lifecycle_state: "restoring"
+      - if:
+          condition:
+            lambda: "return !argus::is_media_busy(id(argus_media_player).state);"
+          then:
+            - script.execute: script_amp_standby
+      - script.execute: script_va_set_idle_ui
+      - wait_until:
+          timeout: 1500ms
+          condition:
+            not: voice_assistant.is_running
+      - script.execute: script_rearm_wake_word
+
+  - id: script_va_timeout_abort
+    mode: restart
+    parameters:
+      status_text: string
+      banner_text: string
+    then:
+      - if:
+          condition:
+            voice_assistant.is_running:
+          then:
+            - globals.set:
+                id: va_had_error
+                value: 'true'
+            - voice_assistant.stop:
+            - script.execute:
+                id: set_audio_pipeline_state
+                lifecycle_state: "restoring"
+            - if:
+                condition:
+                  lambda: "return !id(g_va_feedback_handled);"
+                then:
+                  - globals.set:
+                      id: g_va_feedback_handled
+                      value: 'true'
+                  - script.execute:
+                      id: script_va_completion_chime
+                      is_error: true
+            - lambda: |-
+                argus::set_label(id(lbl_va_status), status_text.c_str(), 0xFF4444U);
+                argus::set_label(id(lbl_va_banner), banner_text.c_str(), 0xFF5555U);
+            - wait_until:
+                timeout: 1500ms
+                condition:
+                  not: voice_assistant.is_running
+            - script.execute: script_rearm_wake_word
+            - delay: 1000ms
+            - if:
+                condition:
+                  not: voice_assistant.is_running
+                then:
+                  - script.execute: script_va_set_idle_ui
+
+  - id: va_listen_watchdog
+    mode: restart
+    then:
+      - delay: !lambda |-
+          const float timeout_s = id(num_va_listen_timeout).has_state() ? id(num_va_listen_timeout).state : 6.0f;
+          return static_cast<uint32_t>(std::clamp(timeout_s, 4.0f, 15.0f) * 1000.0f);
+      - script.execute:
+          id: script_va_timeout_abort
+          status_text: "Voice: Timed Out"
+          banner_text: "Voice: Listen Timed Out"
+
+  - id: va_process_watchdog
+    mode: restart
+    then:
+      - delay: 15s
+      - script.execute:
+          id: script_va_timeout_abort
+          status_text: "Err: Command Timed Out"
+          banner_text: "Voice: Processing Timed Out"
+
+  - id: update_media_display
+    mode: restart
+    then:
+      - if:
+          condition:
+            and:
+              - light.is_on: display_backlight
+              - lambda: "return !id(is_system_off);"
+          then:
+            - lambda: |-
+                const auto local_st = id(argus_media_player).state;
+                const std::string &ha_st = id(ha_media_state).has_state() ? id(ha_media_state).state : "";
+                const bool is_paused = (local_st == esphome::media_player::MEDIA_PLAYER_STATE_PAUSED) || (ha_st == "paused");
+                const bool is_playing = !is_paused && ((local_st == esphome::media_player::MEDIA_PLAYER_STATE_PLAYING) || (ha_st == "playing"));
+
+                if (!is_playing && !is_paused) {
+                  id(g_album_art_fetching) = false;
+                  id(g_last_album_art_url).clear();
+                  id(script_fetch_album_art).stop();
+                  argus::reset_album_art_ui(id(imgAlbumArt), id(lblAlbumDefaultIcon), id(albumCoverImage));
+                }
+
+                const int32_t vol_pct = static_cast<int32_t>(roundf(id(argus_media_player).volume * 100.0f));
+                const int32_t max_cap = id(g_speaker_profile_party) ? 85 : 100;
+                const uint32_t play_hex = is_playing ? 0x00FF88U : 0x6688AAU;
+
+                const std::string &title = (id(ha_media_title).has_state() && !id(ha_media_title).state.empty()) ? id(ha_media_title).state : "";
+                const std::string &artist = (id(ha_media_artist).has_state() && !id(ha_media_artist).state.empty()) ? id(ha_media_artist).state : "";
+                const std::string &album = (id(ha_media_album).has_state() && !id(ha_media_album).state.empty()) ? id(ha_media_album).state : "";
+                const std::string &src = (id(ha_media_source).has_state() && !id(ha_media_source).state.empty()) ? id(ha_media_source).state : "";
+                const bool has_external_source = (!src.empty() && src != "Music Assistant Queue");
+
+                static std::string s_last_title, s_last_artist, s_last_album, s_last_src, s_last_ha_st;
+                static int32_t s_last_vol = -1;
+                static esphome::media_player::MediaPlayerState s_last_local_st = esphome::media_player::MEDIA_PLAYER_STATE_NONE;
+                static bool s_last_party = false, s_last_hud = false;
+
+                const bool cur_hud = id(page_hud)->is_showing();
+                const bool cur_party = id(g_speaker_profile_party);
+
+                if (title == s_last_title && artist == s_last_artist && album == s_last_album &&
+                    src == s_last_src && ha_st == s_last_ha_st && vol_pct == s_last_vol &&
+                    local_st == s_last_local_st && cur_party == s_last_party && cur_hud == s_last_hud &&
+                    !id(g_media_display_dirty)) {
+                  return;
+                }
+                id(g_media_display_dirty) = false;
+                s_last_title = title; s_last_artist = artist; s_last_album = album;
+                s_last_src = src; s_last_ha_st = ha_st; s_last_vol = vol_pct;
+                s_last_local_st = local_st; s_last_party = cur_party; s_last_hud = cur_hud;
+
+                if (id(lbl_media_status) != nullptr) {
+                  char m_buf[160];
+                  if (is_playing) {
+                    if (!title.empty() && !artist.empty() && !album.empty()) {
+                      snprintf(m_buf, sizeof(m_buf), "Playing: %s - %s (%s) [Vol: %ld%%]",
+                               artist.c_str(), title.c_str(), album.c_str(), static_cast<long>(vol_pct));
+                    } else if (!title.empty() && !artist.empty()) {
+                      snprintf(m_buf, sizeof(m_buf), "Playing: %s - %s [Vol: %ld%%]",
+                               artist.c_str(), title.c_str(), static_cast<long>(vol_pct));
+                    } else if (!title.empty()) {
+                      snprintf(m_buf, sizeof(m_buf), "Playing: %s [Vol: %ld%%]", title.c_str(), static_cast<long>(vol_pct));
+                    } else {
+                      snprintf(m_buf, sizeof(m_buf), "Media: Streaming Audio [Vol: %ld%%]", static_cast<long>(vol_pct));
+                    }
+                  } else if (is_paused) {
+                    if (!title.empty()) snprintf(m_buf, sizeof(m_buf), "Media: Paused - %s [Vol: %ld%%]", title.c_str(), static_cast<long>(vol_pct));
+                    else snprintf(m_buf, sizeof(m_buf), "Media: Paused [Vol: %ld%%]", static_cast<long>(vol_pct));
+                  } else if (local_st == esphome::media_player::MEDIA_PLAYER_STATE_ANNOUNCING) {
+                    snprintf(m_buf, sizeof(m_buf), "Media: Voice Announcement");
+                  } else if (has_external_source) {
+                    snprintf(m_buf, sizeof(m_buf), "Media: Connected (%s | Vol %ld%%)", src.c_str(), static_cast<long>(vol_pct));
+                  } else {
+                    snprintf(m_buf, sizeof(m_buf), "Media: Idle (Vol %ld%%)", static_cast<long>(vol_pct));
+                  }
+                  argus::set_label(id(lbl_media_status), m_buf, play_hex);
+                  argus::set_marquee(id(lbl_media_status), is_playing && cur_hud, LV_LABEL_LONG_MODE_DOTS);
+                }
+
+                if (id(lbl_aud_state) != nullptr) {
+                  const char *st_txt = is_playing ? "Player State: PLAYING"
+                      : (is_paused ? "Player State: PAUSED"
+                      : (local_st == esphome::media_player::MEDIA_PLAYER_STATE_ANNOUNCING ? "Player State: ANNOUNCE" : "Player State: IDLE"));
+                  argus::set_label(id(lbl_aud_state), st_txt, play_hex);
+                }
+                if (id(lbl_aud_vol) != nullptr) {
+                  char v_buf[48];
+                  snprintf(v_buf, sizeof(v_buf), "Volume: %ld%% (Ceiling: %ld%%)", static_cast<long>(vol_pct), static_cast<long>(max_cap));
+                  lv_label_set_text(id(lbl_aud_vol), v_buf);
+                }
+                if (id(lbl_aud_source) != nullptr) {
+                  char s_buf[96];
+                  if (is_playing || is_paused) {
+                    if (!artist.empty() && !title.empty()) snprintf(s_buf, sizeof(s_buf), "Stream: %s - %s", artist.c_str(), title.c_str());
+                    else if (!title.empty()) snprintf(s_buf, sizeof(s_buf), "Stream: %s", title.c_str());
+                    else if (!src.empty()) snprintf(s_buf, sizeof(s_buf), "Stream: %s", src.c_str());
+                    else snprintf(s_buf, sizeof(s_buf), "Stream: Cast / MA");
+                  } else if (has_external_source) {
+                    snprintf(s_buf, sizeof(s_buf), "Stream Source: %s", src.c_str());
+                  } else {
+                    snprintf(s_buf, sizeof(s_buf), "Stream Source: HA / MA");
+                  }
+                  argus::set_label(id(lbl_aud_source), s_buf, play_hex);
+                  argus::set_marquee(id(lbl_aud_source), is_playing && cur_hud && std::strlen(s_buf) > 28U);
+                }
+
+                if (id(playButtonLabel) != nullptr) {
+                  lv_label_set_text(id(playButtonLabel), is_playing ? "||" : "▸");
+                }
+                if (id(songNameDisplayLabel) != nullptr) {
+                  if (is_playing) lv_label_set_text(id(songNameDisplayLabel), title.empty() ? "Streaming Audio" : title.c_str());
+                  else if (is_paused) lv_label_set_text(id(songNameDisplayLabel), title.empty() ? "Paused Audio" : title.c_str());
+                  else if (has_external_source) lv_label_set_text(id(songNameDisplayLabel), str_sprintf("Connected: %s", src.c_str()).c_str());
+                  else lv_label_set_text(id(songNameDisplayLabel), "Idle");
+                }
+                if (id(artistDisplayLabel) != nullptr) {
+                  if (is_playing) lv_label_set_text(id(artistDisplayLabel), artist.empty() ? "Argus-7" : artist.c_str());
+                  else if (is_paused) lv_label_set_text(id(artistDisplayLabel), str_sprintf("Paused - %s", artist.empty() ? "Argus-7" : artist.c_str()).c_str());
+                  else if (has_external_source) lv_label_set_text(id(artistDisplayLabel), "Connected - Ready");
+                  else lv_label_set_text(id(artistDisplayLabel), "Argus-7 Audio");
+                }
+
+  - id: update_audio_display
+    mode: restart
+    then:
+      - lambda: |-
+          const bool party = id(g_speaker_profile_party);
+          const uint32_t col = party ? 0xFFD700U : 0x00D1FFU;
+          argus::set_label(id(lbl_spk_profile_btn), party ? "SPK: PARTY" : "SPK: BIZ", col);
+          if (id(btn_spk_profile) != nullptr) {
+            lv_obj_set_style_border_color(id(btn_spk_profile), lv_color_hex(col), LV_PART_MAIN);
+          }
+          argus::set_label(id(lbl_aud_dsp), party ? "Party DSP: 45Hz Subsonic" : "Cavity DSP: 300Hz HPF", col);
+          if (id(lbl_aud_eq) != nullptr) {
+            lv_label_set_text(id(lbl_aud_eq), party ? "PEQ: +3.5dB 80Hz, +3dB Air" : "PEQ: 550Hz, 1kHz, 3.2kHz");
+          }
+      - script.execute: update_media_display
+
+  - id: script_speaker_profile_party
+    mode: restart
+    then:
+      - globals.set:
+          id: g_speaker_profile_party
+          value: 'true'
+      - if:
+          condition:
+            lambda: "return id(argus_media_player).volume > 0.855f;"
+          then:
+            - media_player.volume_set:
+                id: argus_media_player
+                volume: 85%
+      - mixer_speaker.apply_ducking:
+          id: chime_spk_mixer_input
+          decibel_reduction: 1
+          duration: 0.0s
+      - script.execute: update_audio_display
+
+  - id: script_speaker_profile_business
+    mode: restart
+    then:
+      - globals.set:
+          id: g_speaker_profile_party
+          value: 'false'
+      - mixer_speaker.apply_ducking:
+          id: chime_spk_mixer_input
+          decibel_reduction: 0
+          duration: 0.0s
+      - script.execute: update_audio_display
+
+  - id: script_wake_chime
+    mode: restart
+    then:
+      - script.execute: script_amp_unmute
+      - media_player.speaker.play_on_device_media_file:
+          id: chime_media_player
+          media_file: sound_wake_chime
+          announcement: true
+
+  - id: script_va_completion_chime
+    mode: restart
+    parameters:
+      is_error: bool
+    then:
+      - if:
+          condition:
+            lambda: "return id(g_va_completion_chime_fired);"
+          then:
+            - script.stop: script_va_completion_chime
+      - globals.set:
+          id: g_va_completion_chime_fired
+          value: 'true'
+      - script.execute: script_amp_unmute
+      - if:
+          condition:
+            lambda: "return is_error;"
+          then:
+            - media_player.speaker.play_on_device_media_file:
+                id: chime_media_player
+                media_file: sound_error_chime
+                announcement: true
+          else:
+            - media_player.speaker.play_on_device_media_file:
+                id: chime_media_player
+                media_file: sound_action_success
+                announcement: true
+      - script.execute: script_amp_standby
+
+  # Plays UI chimes (0 = mute_on, 1 = mute_off, 2 = jack_connected)
+  - id: script_play_ui_chime
+    mode: restart
+    parameters:
+      chime_id: int
+    then:
+      - script.execute: script_amp_unmute
+      - if:
+          condition:
+            lambda: "return chime_id == 0;"
+          then:
+            - media_player.speaker.play_on_device_media_file:
+                id: chime_media_player
+                media_file: sound_mute_on
+                announcement: true
+          else:
+            - if:
+                condition:
+                  lambda: "return chime_id == 1;"
+                then:
+                  - media_player.speaker.play_on_device_media_file:
+                      id: chime_media_player
+                      media_file: sound_mute_off
+                      announcement: true
+                else:
+                  - media_player.speaker.play_on_device_media_file:
+                      id: chime_media_player
+                      media_file: sound_jack_connected
+                      announcement: true
+      - script.execute: script_amp_standby
+
+  - id: script_timer_finished_alert
+    mode: restart
+    then:
+      - script.execute: script_amp_unmute
+      - media_player.speaker.play_on_device_media_file:
+          id: chime_media_player
+          media_file: sound_timer_finished
+          announcement: true
+      - script.execute: script_amp_standby
+      - lambda: |-
+          argus::set_label(id(lbl_va_status), "Timer Finished!", 0x00FF88U);
+          argus::set_label(id(lbl_va_banner), "TIMER FINISHED!", 0x00FF88U);
+
+  - id: script_push_to_talk
+    mode: restart
+    then:
+      - if:
+          condition:
+            voice_assistant.is_running:
+          then:
+            - script.execute: script_cancel_voice_assistant
+          else:
+            - micro_wake_word.stop:
+            - script.execute:
+                id: script_start_va_session
+                wake_word_str: ""
+
+  - id: script_show_music_loading
+    mode: restart
+    parameters:
+      query: string
+    then:
+      - lambda: |-
+          std::string display_name = query;
+          std::string text = "Media: Resolving stream...";
+          if (!display_name.empty()) {
+            const bool is_uri = (display_name.rfind("library://", 0U) == 0U ||
+                                 display_name.rfind("http://", 0U) == 0U ||
+                                 display_name.rfind("https://", 0U) == 0U ||
+                                 display_name.rfind("file://", 0U) == 0U ||
+                                 display_name.front() == '/');
+            if (is_uri) {
+              const std::size_t slash_pos = display_name.find_last_of('/');
+              if (slash_pos != std::string::npos && slash_pos + 1U < display_name.length()) {
+                const std::string tail = display_name.substr(slash_pos + 1U);
+                const bool all_digits = !tail.empty() && std::all_of(tail.begin(), tail.end(),
+                    [](unsigned char ch) { return std::isdigit(ch) != 0; });
+                if (!all_digits) text = "Loading: " + tail + "...";
+              }
+            } else {
+              text = "Loading: " + display_name + "...";
+            }
+          }
+          argus::set_label(id(lbl_media_status), text.c_str(), 0xFFB300U);
+          argus::set_marquee(id(lbl_media_status), id(page_hud)->is_showing(), LV_LABEL_LONG_MODE_DOTS);
+      - globals.set:
+          id: g_media_display_dirty
+          value: 'true'
+      - delay: 15s
+      - script.execute: update_media_display
