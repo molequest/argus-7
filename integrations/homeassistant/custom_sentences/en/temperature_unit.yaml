@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-3.0-only
+language: "en"
+intents:
+  SetTemperatureUnit:
+    data:
+      - sentences:
+          - "change [the] temperature mode"
+          - "change [the] temp mode"
+          - "change [the] temperature unit"
+          - "change [the] temp unit"
+          - "switch [the] temperature mode"
+          - "switch [the] temp mode"
+          - "switch [the] temperature unit"
+          - "switch [the] temp unit"
+          - "toggle [the] temperature mode"
+          - "toggle [the] temp mode"
+          - "toggle [the] temperature unit"
+          - "toggle [the] temp unit"
+          - "change [the] temperature [mode|unit] to {unit}"
+          - "change [the] temp [mode|unit] to {unit}"
+          - "switch [the] temperature [mode|unit] to {unit}"
+          - "switch [the] temp [mode|unit] to {unit}"
+          - "set [the] temperature [mode|unit] to {unit}"
+          - "set [the] temp [mode|unit] to {unit}"
+          - "set [the] temperature to {unit}"
+          - "set [the] temp to {unit}"
+          - "switch to {unit}"
+          - "change to {unit}"
+          - "use {unit} for temperature"
+          - "use {unit} for temp"
+lists:
+  unit:
+    values:
+      - in: "fahrenheit"
+        out: "fahrenheit"
+      - in: "f"
+        out: "fahrenheit"
+      - in: "degrees fahrenheit"
+        out: "fahrenheit"
+      - in: "celsius"
+        out: "celsius"
+      - in: "c"
+        out: "celsius"
+      - in: "centigrade"
+        out: "celsius"
+      - in: "degrees celsius"
+        out: "celsius"

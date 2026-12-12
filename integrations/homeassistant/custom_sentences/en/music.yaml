@@ -1,0 +1,228 @@
+# SPDX-License-Identifier: GPL-3.0-only
+language: "en"
+intents:
+  PlayMusic:
+    data:
+      - sentences:
+          - "play [the] playlist {query}"
+          - "play [the] playlist {query} on [the] {speaker}"
+          - "play {query} playlist"
+          - "play {query} playlist on [the] {speaker}"
+        slots:
+          media_type: "playlist"
+      - sentences:
+          - "play [the] artist {query}"
+          - "play [the] artist {query} on [the] {speaker}"
+          - "play {query} artist"
+          - "play {query} artist on [the] {speaker}"
+        slots:
+          media_type: "artist"
+      - sentences:
+          - "play [the] album {query}"
+          - "play [the] album {query} on [the] {speaker}"
+          - "play {query} album"
+          - "play {query} album on [the] {speaker}"
+        slots:
+          media_type: "album"
+      - sentences:
+          - "play [the] (song|track) {query}"
+          - "play [the] (song|track) {query} on [the] {speaker}"
+          - "play {query} (song|track)"
+          - "play {query} (song|track) on [the] {speaker}"
+        slots:
+          media_type: "track"
+      - sentences:
+          - "place no {query}"
+          - "place no {query} on [the] {speaker}"
+        slots:
+          homophone_snow: true
+      - sentences:
+          - "play {query}"
+          - "play [some] {query}"
+          - "listen to {query}"
+          - "put on {query}"
+          - "place {query}"
+          - "place [some] {query}"
+          - "plate {query}"
+          - "plate [some] {query}"
+          - "play {query} on [the] {speaker}"
+          - "play {query} in [the] {speaker}"
+          - "listen to {query} on [the] {speaker}"
+          - "put on {query} on [the] {speaker}"
+          - "place {query} on [the] {speaker}"
+          - "plate {query} on [the] {speaker}"
+  ShuffleMusic:
+    data:
+      - sentences:
+          - "shuffle [the] playlist {query}"
+          - "shuffle [the] playlist {query} on [the] {speaker}"
+          - "shuffle {query} playlist"
+          - "shuffle {query} playlist on [the] {speaker}"
+        slots:
+          media_type: "playlist"
+      - sentences:
+          - "shuffle [the] artist {query}"
+          - "shuffle [the] artist {query} on [the] {speaker}"
+          - "shuffle {query} artist"
+          - "shuffle {query} artist on [the] {speaker}"
+        slots:
+          media_type: "artist"
+      - sentences:
+          - "shuffle [the] album {query}"
+          - "shuffle [the] album {query} on [the] {speaker}"
+          - "shuffle {query} album"
+          - "shuffle {query} album on [the] {speaker}"
+        slots:
+          media_type: "album"
+      - sentences:
+          - "shuffle [the] (song|track) {query}"
+          - "shuffle [the] (song|track) {query} on [the] {speaker}"
+        slots:
+          media_type: "track"
+      - sentences:
+          - "shuffle {query}"
+          - "shuffle [some] {query}"
+          - "randomize {query}"
+          - "shuffle {query} on [the] {speaker}"
+          - "shuffle {query} in [the] {speaker}"
+  ControlMusic:
+    data:
+      - sentences:
+          - "volume up [on [the] {speaker}]"
+          - "turn up [the] [volume|music] [on [the] {speaker}]"
+          - "turn [the] [volume|music] up [on [the] {speaker}]"
+          - "turn it up [on [the] {speaker}]"
+          - "turn up [on [the] {speaker}]"
+          - "increase [the] [volume|music] [on [the] {speaker}]"
+          - "raise [the] [volume|music] [on [the] {speaker}]"
+          - "louder [on [the] {speaker}]"
+          - "make it louder [on [the] {speaker}]"
+        slots:
+          command: "volume_up"
+      - sentences:
+          - "volume down [on [the] {speaker}]"
+          - "turn down [the] [volume|music] [on [the] {speaker}]"
+          - "turn [the] [volume|music] down [on [the] {speaker}]"
+          - "turn it down [on [the] {speaker}]"
+          - "turn down [on [the] {speaker}]"
+          - "decrease [the] [volume|music] [on [the] {speaker}]"
+          - "lower [the] [volume|music] [on [the] {speaker}]"
+          - "quieter [on [the] {speaker}]"
+          - "make it quieter [on [the] {speaker}]"
+          - "softer [on [the] {speaker}]"
+        slots:
+          command: "volume_down"
+      - sentences:
+          - "volume {volume_level}[%| percent] [on [the] {speaker}]"
+          - "set [the] volume [to|at] {volume_level}[%| percent] [on [the] {speaker}]"
+          - "set volume {volume_level}[%| percent] [on [the] {speaker}]"
+          - "volume to {volume_level}[%| percent] [on [the] {speaker}]"
+          - "turn [the|your] volume [to|at] {volume_level}[%| percent] [on [the] {speaker}]"
+          - "change [the|your] volume [to|at] {volume_level}[%| percent] [on [the] {speaker}]"
+          - "set [the|your] music [volume] [to|at] {volume_level}[%| percent] [on [the] {speaker}]"
+          - "(turn|put|bring|make|lower|raise) [the|your] (volume|music) [down|up] (to|at) {volume_level}[%| percent] [on [the] {speaker}]"
+          - "(turn|bring|put) it [down|up] (to|at) {volume_level}[%| percent] [on [the] {speaker}]"
+          - "set [the] {speaker} volume [to|at] {volume_level}[%| percent]"
+          - "(turn|change|put|bring) [the] {speaker} volume [down|up] (to|at) {volume_level}[%| percent]"
+        slots:
+          command: "set_volume"
+      - sentences:
+          - "skip [on [the] {speaker}]"
+          - "next [on [the] {speaker}]"
+          - "skip [this|the] [song|track] [on [the] {speaker}]"
+          - "next [song|track] [on [the] {speaker}]"
+          - "skip to [the] next [song|track] [on [the] {speaker}]"
+        slots:
+          command: "next"
+      - sentences:
+          - "previous [on [the] {speaker}]"
+          - "prev [on [the] {speaker}]"
+          - "back [on [the] {speaker}]"
+          - "go back [on [the] {speaker}]"
+          - "previous [song|track] [on [the] {speaker}]"
+          - "prev [song|track] [on [the] {speaker}]"
+        slots:
+          command: "previous"
+      - sentences:
+          - "pause [on [the] {speaker}]"
+          - "pause [the] [music|song|track] [on [the] {speaker}]"
+          - "pause [the] [music|song|track] in [the] {speaker}"
+        slots:
+          command: "pause"
+      - sentences:
+          - "resume [on [the] {speaker}]"
+          - "resume [the] [music|song|track] [on [the] {speaker}]"
+          - "unpause [on [the] {speaker}]"
+          - "unpause [the] [music|song|track] [on [the] {speaker}]"
+          - "continue [playing] [the] [music|song|track] [on [the] {speaker}]"
+          - "continue [playing] [on [the] {speaker}]"
+        slots:
+          command: "play"
+      - sentences:
+          - "stop [on [the] {speaker}]"
+          - "stop [the] [music|song|track] [on [the] {speaker}]"
+          - "stop [the] [music|song|track] in [the] {speaker}"
+          - "halt [on [the] {speaker}]"
+          - "halt [the] [music|song|track] [on [the] {speaker}]"
+          - "clear [the] queue [on [the] {speaker}]"
+          - "clear [the] playlist [on [the] {speaker}]"
+          - "clear queue [on [the] {speaker}]"
+          - "clear playlist [on [the] {speaker}]"
+          - "stop and clear [the] [music|queue] [on [the] {speaker}]"
+          - "stop playing [the] [music|song|track] [on [the] {speaker}]"
+          - "stop [the] [music|song|track] and clear [the] [music] (queue|playlist) [on [the] {speaker}]"
+          - "(clear|empty) [the] [music] (queue|playlist) [on [the] {speaker}]"
+        slots:
+          command: "stop"
+  WhatsPlaying:
+    data:
+      - sentences:
+          - "what is playing [on [the] {speaker}]"
+          - "what's playing [on [the] {speaker}]"
+          - "what song is this [on [the] {speaker}]"
+          - "what track is this [on [the] {speaker}]"
+          - "what song is playing [on [the] {speaker}]"
+          - "what track is playing [on [the] {speaker}]"
+          - "who is this [on [the] {speaker}]"
+          - "who sings this [on [the] {speaker}]"
+  TransferMusic:
+    data:
+      - sentences:
+          - "transfer music to [the] {speaker}"
+          - "transfer [the] music to [the] {speaker}"
+          - "move music to [the] {speaker}"
+          - "move [the] music to [the] {speaker}"
+          - "play this in [the] {speaker}"
+          - "play this on [the] {speaker}"
+          - "switch music to [the] {speaker}"
+          - "transfer playback to [the] {speaker}"
+
+lists:
+  query:
+    wildcard: true
+  speaker:
+    values:
+      - "argus"
+      - "argus 7"
+      - "living room"
+      - "voice pe"
+      - "kitchen"
+      - "kitchen panel"
+      - "kitchen satellite"
+      - "kitchen speaker"
+      - "master bedroom"
+      - "bedroom"
+      - "bedroom tv"
+      - "living room tv"
+      - "roku"
+      - "onn 4k"
+      - "laptop"
+      - "everywhere"
+      - "all speakers"
+      - "all rooms"
+      - "whole house"
+  volume_level:
+    range:
+      type: "percentage"
+      from: 0
+      to: 100

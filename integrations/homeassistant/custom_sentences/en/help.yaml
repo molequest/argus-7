@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-3.0-only
+language: "en"
+intents:
+  HubCapabilities:
+    data:
+      - sentences:
+          - "[tell me] [about] (what|all) [the] (features|capabilities) [you have|are built in|of this hub|do you have]"
+          - "what can (you|this hub|argus [7]) do [for me]"
+          - "what are (your|the) (features|capabilities) [on this hub|of this hub]"
+          - "what are you capable of"
+          - "who are you"
+          - "what are you"
+          - "tell me about yourself"
+          - "tell me what you can do"
+          - "how do i use (you|this hub|argus [7])"
+          - "show me what you can do"
+          - "what is (this device|this hub|argus [7])"
+          - "how does (this hub|argus [7]) work"
+          - "[hub] help"
+          - "help me with this hub"
+
+  HubVoiceHelp:
+    data:
+      - sentences:
+          - "what [voice] commands can i (use|say|give)"
+          - "how do i (talk|speak) to you"
+          - "what can i (ask|tell) you"
+          - "how can i control you with voice"
+          - "[voice] [command] help"
+          - "help with voice [commands]"
+
+  HubSensorHelp:
+    data:
+      - sentences:
+          - "what [environmental] sensors [do you have|are built in|are on this hub]"
+          - "what sensors are (built in|present|active) [on this hub]"
+          - "tell me about your sensors"
+          - "what are your sensors"
+          - "what do you measure"
+          - "what does this hub measure"
+          - "sensor help"
+
+  HubCastingHelp:
+    data:
+      - sentences:
+          - "how do i (cast|stream) [music|audio] [to you|to this hub]"
+          - "how do i play music from my phone"
+          - "how do i (airplay|use spotify connect|use dlna) [to you|to this hub]"
+          - "how do i connect (airplay|spotify|bluetooth) [to this hub]"
+          - "casting help"
+          - "streaming help"

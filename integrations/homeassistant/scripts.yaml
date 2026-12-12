@@ -1,0 +1,586 @@
+# SPDX-License-Identifier: GPL-3.0-only
+resolve_music_speaker:
+  alias: "Resolve Music Speaker"
+  description: "Single source of truth for speaker aliases, active satellite detection, and active player fallback"
+  mode: parallel
+  max: 10
+  fields:
+    speaker:
+      description: "Optional speaker alias or room name"
+      required: false
+      selector:
+        text: {}
+    mode:
+      description: "Resolution mode: 'play', 'control', 'transfer', or 'status'"
+      required: false
+      default: "play"
+      selector:
+        select:
+          options: ["play", "control", "transfer", "status"]
+  sequence:
+    - variables:
+        req_mode: "{{ mode | default('play') | lower | trim }}"
+        spk: "{{ speaker | default('', true) | lower | trim | replace('’', \"'\") | replace(\"'\", '') }}"
+        all_players:
+          - media_player.argus_7_media_player
+          - media_player.voice_pe
+          - media_player.kitchen
+          - media_player.master_bedroom_tv_ma
+          - media_player.bedroom_tv
+          - media_player.living_room_tv
+          - media_player.roku
+          - media_player.onn_full_hd_ma
+        aliases:
+          kitchen: media_player.kitchen
+          kitchen_panel: media_player.kitchen
+          kitchen panel: media_player.kitchen
+          kitchen satellite: media_player.kitchen
+          kitchen speaker: media_player.kitchen
+          laptop: media_player.kitchen
+          voice_pe: media_player.voice_pe
+          voice pe: media_player.voice_pe
+          nabu: media_player.voice_pe
+          argus: media_player.argus_7_media_player
+          argus 7: media_player.argus_7_media_player
+          argus-7: media_player.argus_7_media_player
+          living room: media_player.argus_7_media_player
+          master bedroom: media_player.master_bedroom_tv_ma
+          master bedroom tv: media_player.master_bedroom_tv_ma
+          bedroom: media_player.bedroom_tv
+          bedroom tv: media_player.bedroom_tv
+          living room tv: media_player.living_room_tv
+          roku: media_player.roku
+          onn 4k: media_player.onn_full_hd_ma
+          onn: media_player.onn_full_hd_ma
+          onn tv: media_player.onn_full_hd_ma
+        transfer_labels:
+          media_player.kitchen: "the kitchen"
+          media_player.voice_pe: "the Voice PE"
+          media_player.master_bedroom_tv_ma: "the master bedroom"
+          media_player.bedroom_tv: "the bedroom TV"
+          media_player.living_room_tv: "the living room TV"
+          media_player.roku: "the Roku"
+          media_player.onn_full_hd_ma: "the Onn TV"
+          media_player.everywhere: "all speakers"
+          media_player.argus_7_media_player: "the living room"
+        sats:
+          - ['assist_satellite.voice_pe_assist_satellite', 'media_player.voice_pe']
+          - ['assist_satellite.living_room_argus_7_assist_satellite', 'media_player.argus_7_media_player']
+        sat_info: >-
+          {% set ns = namespace(active='', latest='media_player.argus_7_media_player', latest_ts=as_datetime(0)) %}
+          {% for sat, player in sats %}
+            {% if ns.active == '' and states(sat) in ['listening', 'processing', 'responding'] %}
+              {% set ns.active = player %}
+            {% endif %}
+            {% set obj = states[sat] %}
+            {% if obj is not none and obj.last_changed > ns.latest_ts %}
+              {% set ns.latest_ts = obj.last_changed %}
+              {% set ns.latest = player %}
+            {% endif %}
+          {% endfor %}
+          {{ {'active': ns.active, 'latest': ns.latest} }}
+        any_playing: >-
+          {% set ns = namespace(found=false) %}
+          {% for p in all_players %}
+            {% if is_state(p, 'playing') %}
+              {% set ns.found = true %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.found }}
+        primary_entity: >-
+          {% if spk in ['everywhere', 'all speakers', 'all rooms', 'whole house'] %}
+            media_player.everywhere
+          {% elif spk in aliases %}
+            {{ aliases[spk] }}
+          {% elif req_mode == 'status' %}
+            {% set ns = namespace(picked='') %}
+            {% for p in all_players %}
+              {% if ns.picked == '' and states(p) in ['playing', 'paused'] %}
+                {% set ns.picked = p %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.picked if ns.picked != '' else 'media_player.argus_7_media_player' }}
+          {% elif req_mode == 'transfer' %}
+            media_player.argus_7_media_player
+          {% else %}
+            {{ sat_info.active if sat_info.active != '' else sat_info.latest }}
+          {% endif %}
+        raw_targets: >-
+          {% if req_mode != 'control' %}
+            {{ [primary_entity] }}
+          {% elif spk in ['everywhere', 'all speakers', 'all rooms', 'whole house'] %}
+            {% set ns = namespace(items=['media_player.everywhere']) %}
+            {% for p in all_players %}
+              {% if states(p) in ['playing', 'paused'] and p not in ns.items %}
+                {% set ns.items = ns.items + [p] %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.items }}
+          {% elif spk in aliases %}
+            {{ [aliases[spk]] }}
+          {% else %}
+            {% set sat_player = sat_info.active %}
+            {% set sat_active = (sat_player != '') and (
+              (states(sat_player) in ['playing', 'paused']) or
+              (sat_player == 'media_player.argus_7_media_player' and states('media_player.living_room_argus_7_media_player') in ['playing', 'paused'])
+            ) %}
+            {% if sat_active %}
+              {{ [sat_player] }}
+            {% elif is_state('media_player.everywhere', 'playing') %}
+              {{ ['media_player.everywhere'] }}
+            {% else %}
+              {% set p_ns = namespace(players=[]) %}
+              {% for p in all_players %}
+                {% if is_state(p, 'playing') or (p == 'media_player.argus_7_media_player' and is_state('media_player.living_room_argus_7_media_player', 'playing')) %}
+                  {% set p_ns.players = p_ns.players + [p] %}
+                {% endif %}
+              {% endfor %}
+              {% if (p_ns.players | length) == 1 %}
+                {{ p_ns.players }}
+              {% elif sat_player != '' %}
+                {{ [sat_player] }}
+              {% else %}
+                {% set k_pause = is_state('media_player.kitchen', 'paused') %}
+                {% set n_pause = is_state('media_player.voice_pe', 'paused') %}
+                {% set a_pause = is_state('media_player.argus_7_media_player', 'paused') or is_state('media_player.living_room_argus_7_media_player', 'paused') %}
+                {% if a_pause and not n_pause and not k_pause %}
+                  {{ ['media_player.argus_7_media_player'] }}
+                {% elif n_pause and not a_pause and not k_pause %}
+                  {{ ['media_player.voice_pe'] }}
+                {% elif k_pause and not a_pause and not n_pause %}
+                  {{ ['media_player.kitchen'] }}
+                {% else %}
+                  {{ [sat_info.latest] }}
+                {% endif %}
+              {% endif %}
+            {% endif %}
+          {% endif %}
+        resolved_targets: >-
+          {% set ns = namespace(res=[]) %}
+          {% for ent in raw_targets %}
+            {% set resolved = 'media_player.living_room_argus_7_media_player' if (
+              ent == 'media_player.argus_7_media_player' and
+              states('media_player.argus_7_media_player') in ['unavailable', 'unknown', 'none'] and
+              states('media_player.living_room_argus_7_media_player') not in ['unavailable', 'unknown', 'none']
+            ) else ent %}
+            {% if states(resolved) not in ['unavailable', 'unknown', 'none'] and resolved not in ns.res %}
+              {% set ns.res = ns.res + [resolved] %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.res }}
+        result: >-
+          {{ {
+            'entity_id': primary_entity,
+            'targets': resolved_targets,
+            'any_playing': any_playing | bool,
+            'label': transfer_labels.get(primary_entity, 'the living room')
+          } }}
+    - stop: "Resolved"
+      response_variable: result
+
+play_music:
+  alias: "Play Music"
+  description: "Search and play music (artist, album, song, playlist, or radio) via Music Assistant on Argus or Voice PE"
+  fields:
+    query:
+      description: "The name of the artist, song, album, or playlist to search and play (e.g. David Bowie, Queen, Synthwave)"
+      example: "David Bowie"
+      required: true
+      selector:
+        text: {}
+    mode:
+      description: "Playback mode: 'play' (plays top songs or sequential tracks with shuffle OFF) or 'shuffle' (randomizes playback with shuffle ON). Defaults to 'play'."
+      example: "play"
+      required: false
+      default: "play"
+      selector:
+        select:
+          options: ["play", "shuffle"]
+    media_type:
+      description: "Optional media type hint: 'artist', 'album', 'track', or 'playlist'"
+      example: "artist"
+      required: false
+      selector:
+        select:
+          options: ["artist", "album", "track", "playlist"]
+    speaker:
+      description: "Target speaker: 'argus' (Living Room hub), 'voice_pe' (Home Assistant Voice PE), 'kitchen' (Kitchen Panel Satellite), or 'everywhere'. Defaults to the satellite where the voice command was spoken."
+      example: "argus"
+      required: false
+      selector:
+        select:
+          options: ["argus", "voice_pe", "kitchen", "everywhere"]
+    radio_mode:
+      description: "Whether to start dynamic endless radio mix based on the query"
+      example: false
+      required: false
+      default: false
+      selector:
+        boolean: {}
+    from_assist:
+      description: "Whether the request was initiated by Home Assistant Assist voice pipeline"
+      example: true
+      required: false
+      default: false
+      selector:
+        boolean: {}
+  sequence:
+    - action: script.resolve_music_speaker
+      data:
+        speaker: "{{ speaker | default('') }}"
+        mode: "play"
+      response_variable: spk_res
+    - variables:
+        target_entity: "{{ spk_res.entity_id }}"
+        resolved_mode: "{{ mode | default('play') | lower | trim }}"
+        normalized_query: "{{ query | default('') | trim }}"
+        resolved_media_type: "{{ media_type if (media_type is defined and media_type not in ['', 'auto', 'none', 'null']) else '' }}"
+    - if:
+        - condition: template
+          value_template: >-
+            {{ target_entity == 'media_player.argus_7_media_player' and
+               states(target_entity) in ['unavailable', 'unknown'] and
+               states('media_player.living_room_argus_7_media_player') not in ['unavailable', 'unknown'] }}
+      then:
+        - wait_template: "{{ states(target_entity) not in ['unavailable', 'unknown'] }}"
+          timeout: 3
+          continue_on_timeout: true
+    - if:
+        - condition: template
+          value_template: "{{ states(target_entity) in ['unavailable', 'unknown', 'none'] }}"
+      then:
+        - variables:
+            unavail_res: >-
+              {% if target_entity == 'media_player.argus_7_media_player' %}
+                {"status": "unavailable", "message": "Argus-7 media player is currently unavailable. Please wait a moment and try again."}
+              {% else %}
+                {"status": "unavailable", "message": "{{ state_attr(target_entity, 'friendly_name') | default(target_entity, true) }} is currently unavailable."}
+              {% endif %}
+        - stop: "Target media player unavailable"
+          response_variable: unavail_res
+    - action: shell_command.resolve_mass_music
+      data:
+        query: "{{ normalized_query }}"
+        speaker: "{{ target_entity }}"
+        mode: "{{ resolved_mode }}"
+        media_type: "{{ resolved_media_type }}"
+        dry_run: true
+      response_variable: mass_res
+    - variables:
+        res_json: >-
+          {% if mass_res is defined and 'stdout' in mass_res and mass_res.stdout %}
+            {{ mass_res.stdout | from_json }}
+          {% else %}
+            {"status": "error", "message": "Failed to communicate with Music Assistant resolver."}
+          {% endif %}
+    - if:
+        - condition: template
+          value_template: "{{ res_json.status == 'success' }}"
+      then:
+        - action: script.turn_on
+          target:
+            entity_id: script.play_music_worker
+          data:
+            variables:
+              target_entity: "{{ target_entity }}"
+              media_id: "{{ res_json.media_id }}"
+              resolved_name: "{{ res_json.resolved_name | default(normalized_query) }}"
+              query: "{{ res_json.resolved_name | default(normalized_query) }}"
+              artist: "{{ res_json.artist | default('') }}"
+              mode: "{{ res_json.mode | default(resolved_mode) }}"
+              media_type: "{{ res_json.media_type | default(resolved_media_type) }}"
+              radio_mode: "{{ radio_mode | default(false) }}"
+              from_assist: "{{ from_assist | default(false) }}"
+    - stop: "Resolution completed"
+      response_variable: res_json
+
+play_music_worker:
+  alias: "Play Music Worker"
+  description: "Asynchronous background worker that executes the Music Assistant play_media call"
+  mode: parallel
+  max: 10
+  fields:
+    target_entity:
+      description: "Resolved target media_player entity ID"
+      example: "media_player.argus_7_media_player"
+      required: true
+      selector:
+        entity:
+          domain: media_player
+    media_id:
+      description: "Music Assistant media URI or library ID"
+      example: "library://artist/3632"
+      required: false
+      selector:
+        text: {}
+    resolved_name:
+      description: "Human-readable resolved title, artist, or album name"
+      example: "Playboi Carti"
+      required: false
+      selector:
+        text: {}
+    query:
+      description: "Music search query (artist, song, album, or playlist)"
+      example: "David Bowie"
+      required: true
+      selector:
+        text: {}
+    artist:
+      description: "Resolved artist for track-by-artist requests"
+      required: false
+      selector:
+        text: {}
+    mode:
+      description: "Playback mode: 'play' or 'shuffle'"
+      default: "play"
+      required: false
+      selector:
+        select:
+          options: ["play", "shuffle"]
+    media_type:
+      description: "Optional media type hint: 'artist', 'album', 'track', or 'playlist'"
+      required: false
+      selector:
+        text: {}
+    radio_mode:
+      description: "Dynamic endless radio mix flag"
+      example: false
+      required: false
+      default: false
+      selector:
+        boolean: {}
+    from_assist:
+      description: "Whether the request was initiated by Assist voice pipeline"
+      example: true
+      required: false
+      default: false
+      selector:
+        boolean: {}
+  sequence:
+    - if:
+        - condition: template
+          value_template: "{{ target_entity == 'media_player.argus_7_media_player' }}"
+      then:
+        - action: esphome.argus_7_notify_loading_music
+          continue_on_error: true
+          data:
+            query: "{{ resolved_name | default(query) }}"
+    - if:
+        - condition: template
+          value_template: "{{ from_assist | default(false) }}"
+      then:
+        - delay:
+            milliseconds: 300
+        - wait_template: >-
+            {% if target_entity == 'media_player.kitchen' %}
+              {{ true }}
+            {% elif target_entity == 'media_player.voice_pe' %}
+              {{ states('assist_satellite.voice_pe_assist_satellite') not in ['processing', 'responding'] }}
+            {% else %}
+              {{ is_state('binary_sensor.living_room_argus_7_voice_assistant_speaking', 'off') and
+                 states('assist_satellite.living_room_argus_7_assist_satellite') not in ['processing', 'responding'] }}
+            {% endif %}
+          timeout: 4
+          continue_on_timeout: true
+    - if:
+        - condition: template
+          value_template: "{{ states(target_entity) in ['unavailable', 'unknown'] }}"
+      then:
+        - wait_template: "{{ states(target_entity) not in ['unavailable', 'unknown'] }}"
+          timeout: 3
+          continue_on_timeout: true
+    - if:
+        - condition: template
+          value_template: "{{ states(target_entity) not in ['unavailable', 'unknown'] }}"
+      then:
+        - action: media_player.shuffle_set
+          continue_on_error: true
+          target:
+            entity_id: "{{ target_entity }}"
+          data:
+            shuffle: "{{ mode == 'shuffle' }}"
+        - variables:
+            has_type: "{{ media_type is defined and media_type not in ['', 'auto', 'none', 'null'] }}"
+            has_artist: "{{ artist is defined and artist not in ['', 'none', 'null'] }}"
+        - choose:
+            - conditions:
+                - condition: template
+                  value_template: "{{ has_type and has_artist }}"
+              sequence:
+                - action: music_assistant.play_media
+                  continue_on_error: true
+                  target:
+                    entity_id: "{{ target_entity }}"
+                  data:
+                    media_id: "{{ media_id | default(query) }}"
+                    media_type: "{{ media_type }}"
+                    artist: "{{ artist }}"
+                    enqueue: "replace"
+                    radio_mode: "{{ radio_mode | default(media_type == 'track') }}"
+            - conditions:
+                - condition: template
+                  value_template: "{{ has_type }}"
+              sequence:
+                - action: music_assistant.play_media
+                  continue_on_error: true
+                  target:
+                    entity_id: "{{ target_entity }}"
+                  data:
+                    media_id: "{{ media_id | default(query) }}"
+                    media_type: "{{ media_type }}"
+                    enqueue: "replace"
+                    radio_mode: "{{ radio_mode | default(media_type == 'track') }}"
+          default:
+            - action: music_assistant.play_media
+              continue_on_error: true
+              target:
+                entity_id: "{{ target_entity }}"
+              data:
+                media_id: "{{ media_id | default(query) }}"
+                enqueue: "replace"
+                radio_mode: "{{ radio_mode | default(false) }}"
+
+control_music:
+  alias: "Control Music"
+  description: "Pause, resume, skip, stop, or set volume for music playback across Argus, Nabu, Kitchen, or Everywhere"
+  fields:
+    command:
+      description: "Action to perform: pause, play, next, previous, stop, volume_up, volume_down, or set_volume"
+      example: "volume_up"
+      required: true
+      selector:
+        select:
+          options: ["pause", "play", "next", "previous", "stop", "clear_queue", "volume_up", "volume_down", "set_volume"]
+    volume_level:
+      description: "Volume percentage (0-100) when command is set_volume"
+      example: 50
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 100
+    speaker:
+      description: "Target speaker: 'argus', 'voice_pe', 'kitchen', 'everywhere', or room name. Defaults to currently playing player, or whichever satellite received the voice request."
+      example: "argus"
+      required: false
+      selector:
+        select:
+          options: ["argus", "voice_pe", "kitchen", "everywhere"]
+  sequence:
+    - action: script.resolve_music_speaker
+      data:
+        speaker: "{{ speaker | default('') }}"
+        mode: "control"
+      response_variable: spk_res
+    - variables:
+        cmd: "{{ command | lower | trim }}"
+        target_list: "{{ spk_res.targets }}"
+    - if:
+        - condition: template
+          value_template: "{{ target_list | length > 0 }}"
+      then:
+        - choose:
+            - conditions:
+                - condition: template
+                  value_template: "{{ cmd == 'pause' }}"
+              sequence:
+                - variables:
+                    airplay_targets: >-
+                      {% set ns = namespace(res=[]) %}
+                      {% for ent in target_list %}
+                        {% if (state_attr(ent, 'app_id') | default('', true) | string).startswith('airplay_receiver://') %}
+                          {% set ns.res = ns.res + [ent] %}
+                        {% endif %}
+                      {% endfor %}
+                      {{ ns.res }}
+                    normal_targets: >-
+                      {% set ns = namespace(res=[]) %}
+                      {% for ent in target_list %}
+                        {% if not (state_attr(ent, 'app_id') | default('', true) | string).startswith('airplay_receiver://') %}
+                          {% set ns.res = ns.res + [ent] %}
+                        {% endif %}
+                      {% endfor %}
+                      {{ ns.res }}
+                - if:
+                    - condition: template
+                      value_template: "{{ airplay_targets | length > 0 }}"
+                  then:
+                    - action: media_player.media_stop
+                      target:
+                        entity_id: "{{ airplay_targets }}"
+                      continue_on_error: true
+                - if:
+                    - condition: template
+                      value_template: "{{ normal_targets | length > 0 }}"
+                  then:
+                    - action: media_player.media_pause
+                      target:
+                        entity_id: "{{ normal_targets }}"
+                      continue_on_error: true
+            - conditions:
+                - condition: template
+                  value_template: >-
+                    {{ cmd in ['play', 'resume', 'unpause', 'next', 'skip',
+                               'previous', 'prev', 'back', 'volume_up', 'up',
+                               'volume_down', 'down'] }}
+              sequence:
+                - action: >-
+                    {% set action_map = {
+                      'play': 'media_player.media_play',
+                      'resume': 'media_player.media_play',
+                      'unpause': 'media_player.media_play',
+                      'next': 'media_player.media_next_track',
+                      'skip': 'media_player.media_next_track',
+                      'previous': 'media_player.media_previous_track',
+                      'prev': 'media_player.media_previous_track',
+                      'back': 'media_player.media_previous_track',
+                      'volume_up': 'media_player.volume_up',
+                      'up': 'media_player.volume_up',
+                      'volume_down': 'media_player.volume_down',
+                      'down': 'media_player.volume_down'
+                    } %}
+                    {{ action_map[cmd] }}
+                  target:
+                    entity_id: "{{ target_list }}"
+                  continue_on_error: true
+            - conditions:
+                - condition: template
+                  value_template: "{{ cmd in ['stop', 'clear_queue'] }}"
+              sequence:
+                - action: media_player.clear_playlist
+                  target:
+                    entity_id: "{{ target_list }}"
+                  continue_on_error: true
+                - action: media_player.media_stop
+                  target:
+                    entity_id: "{{ target_list }}"
+                  continue_on_error: true
+            - conditions:
+                - condition: template
+                  value_template: "{{ cmd in ['set_volume', 'volume'] }}"
+              sequence:
+                - variables:
+                    argus_targets: "{{ target_list | select('search', 'argus_7') | list }}"
+                    other_targets: "{{ target_list | reject('search', 'argus_7') | list }}"
+                - if:
+                    - condition: template
+                      value_template: "{{ argus_targets | length > 0 }}"
+                  then:
+                    - action: media_player.volume_set
+                      target:
+                        entity_id: "{{ argus_targets }}"
+                      continue_on_error: true
+                      data:
+                        volume_level: >-
+                          {% set max_cap = 85 if is_state('select.living_room_argus_7_speaker_profile', 'Party / Hi-Fi (4Ω)') else 100 %}
+                          {{ [([volume_level | default(60) | float, 0] | max), max_cap] | min / 100.0 }}
+                - if:
+                    - condition: template
+                      value_template: "{{ other_targets | length > 0 }}"
+                  then:
+                    - action: media_player.volume_set
+                      target:
+                        entity_id: "{{ other_targets }}"
+                      continue_on_error: true
+                      data:
+                        volume_level: "{{ [([volume_level | default(60) | float, 0] | max), 100] | min / 100.0 }}"
