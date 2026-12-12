@@ -1,0 +1,32 @@
+name: ci
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/esphome/esphome:stable
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: setup mock secrets
+        run: |
+          cp firmware/secrets.yaml.example firmware/secrets.yaml
+          sed -i 's|Your_32_Byte_Base64_Key_Here|QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE=|g' firmware/secrets.yaml
+
+      - name: validate esphome config
+        run: esphome config firmware/argus-7.yaml
+
+      - name: run mypy
+        run: |
+          python3 -m pip install mypy
+          mypy --strict tools/ integrations/homeassistant/scripts/sync_mass_dsp.py
