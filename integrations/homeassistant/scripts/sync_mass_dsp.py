@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Syncs Music Assistant EQ and filter DSP profiles for bookshelf or cavity speakers."""
+"""Applies the Music Assistant DSP for the Argus-7 internal 8-ohm cavity speaker."""
 
 from __future__ import annotations
 
@@ -27,28 +27,8 @@ PLAYER_ID: str = "media_player.living_room_argus_7_media_player"
 CONFIG_ENTRIES_PATH: str = "/config/.storage/core.config_entries"
 HOST_CONFIG_ENTRIES_PATH: str = os.path.expanduser("~/homeassistant/.storage/core.config_entries")
 
-PARTY_DSP_CONFIG: Dict[str, Any] = {
-    "enabled": True,
-    "input_gain": 0.0,
-    "output_gain": 0.0,
-    "filters": [
-        {"enabled": True, "type": "high_low_pass", "mode": "high_pass", "frequency": 45.0, "slope": 18},
-        {
-            "enabled": True,
-            "type": "parametric_eq",
-            "preamp": -4.0,
-            "per_channel_preamp": {},
-            "bands": [
-                {"frequency": 80.0, "q": 1.2, "gain": 3.5, "type": "peak", "enabled": True, "channel": "ALL"},
-                {"frequency": 300.0, "q": 1.4, "gain": -2.0, "type": "peak", "enabled": True, "channel": "ALL"},
-                {"frequency": 2500.0, "q": 1.0, "gain": -1.0, "type": "peak", "enabled": True, "channel": "ALL"},
-                {"frequency": 9000.0, "q": 0.7, "gain": 3.0, "type": "high_shelf", "enabled": True, "channel": "ALL"},
-            ],
-        },
-    ],
-}
-
-BUSINESS_DSP_CONFIG: Dict[str, Any] = {
+# 300Hz high-pass and cavity EQ for the CQRobot 3W 8-ohm speaker, the only speaker on Argus-7.
+INTERNAL_SPEAKER_DSP_CONFIG: Dict[str, Any] = {
     "enabled": True,
     "input_gain": 0.0,
     "output_gain": 0.0,
@@ -124,7 +104,7 @@ async def resolve_target_player_id(client: Any) -> Optional[str]:
 
 
 async def sync_dsp(mode: str) -> int:
-    """Apply or inspect target DSP configuration on Music Assistant server; returns the exit code."""
+    """Apply the internal speaker DSP, or print the active DSP with mode inspect; returns the exit code."""
     mode = mode.lower().strip()
     if aiohttp is None or MusicAssistantClient is None or DSPConfig is None:
         print("Music Assistant DSP sync failed: aiohttp and music_assistant_client are not installed.", file=sys.stderr)
@@ -159,18 +139,14 @@ async def sync_dsp(mode: str) -> int:
                                 print(f"    • {b.get('type')}: {b.get('frequency')}Hz | Gain: {b.get('gain'):+.1f}dB | Q: {b.get('q')}")
                     return 0
 
-                if mode in ("party", "4ohm", "big", "on"):
-                    await client.config.save_player_dsp_config(target_player, DSPConfig.from_dict(PARTY_DSP_CONFIG))
-                    print(f"Applied Party PEQ Profile to {target_player} (45Hz HPF, 80Hz Punch, 9kHz Air)")
-                else:
-                    await client.config.save_player_dsp_config(target_player, DSPConfig.from_dict(BUSINESS_DSP_CONFIG))
-                    print(f"Applied Business PEQ Profile to {target_player} (300Hz HPF, Cavity Notches)")
+                await client.config.save_player_dsp_config(target_player, DSPConfig.from_dict(INTERNAL_SPEAKER_DSP_CONFIG))
+                print(f"Applied the internal speaker DSP to {target_player} (300Hz HPF, cavity EQ)")
     except Exception as err:
-        # Music Assistant down or unreachable: skip quietly, the automation runs again on the next change or restart
+        # Music Assistant down or unreachable: skip quietly, the automation runs again at the next Home Assistant start
         print(f"Music Assistant DSP sync skipped ({err}).", file=sys.stderr)
     return 0
 
 
 if __name__ == "__main__":
-    target_mode: str = sys.argv[1] if len(sys.argv) > 1 else "business"
+    target_mode: str = sys.argv[1] if len(sys.argv) > 1 else "apply"
     sys.exit(asyncio.run(sync_dsp(target_mode)))

@@ -105,10 +105,7 @@ intent_script:
         data:
           command: "{{ command }}"
           volume_level: >-
-            {% set spk = (speaker | default('', true) | lower | trim) %}
-            {% set is_party = is_state('select.living_room_argus_7_speaker_profile', 'Party / Hi-Fi (4Ω)') and (spk == '' or 'argus' in spk or 'living' in spk) %}
-            {% set max_cap = 85 if is_party else 100 %}
-            {{ [([volume_level | default(60) | float, 0] | max), max_cap] | min | int }}
+            {{ [([volume_level | default(60) | float, 0] | max), 100] | min | int }}
           speaker: "{{ speaker | default('') }}"
 
   WhatsPlaying:
@@ -288,12 +285,12 @@ intent_script:
   HubCapabilities:
     speech:
       text: >-
-        I am Argus-7, a multimodal smart hub with mmWave presence detection, climate and ambient light sensing, and dual-profile audio streaming.
+        I am Argus-7, a multimodal smart hub with mmWave presence detection, climate and ambient light sensing, and audio streaming.
 
   HubVoiceHelp:
     speech:
       text: >-
-        You can ask me to play or shuffle music, control playback, check the weather, toggle temperature units, or switch speaker profiles.
+        You can ask me to play or shuffle music, control playback, check the weather, or toggle temperature units.
 
   HubSensorHelp:
     speech:

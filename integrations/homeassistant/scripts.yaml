@@ -572,8 +572,7 @@ control_music:
                       continue_on_error: true
                       data:
                         volume_level: >-
-                          {% set max_cap = 85 if is_state('select.living_room_argus_7_speaker_profile', 'Party / Hi-Fi (4Ω)') else 100 %}
-                          {{ [([volume_level | default(60) | float, 0] | max), max_cap] | min / 100.0 }}
+                          {{ [([volume_level | default(60) | float, 0] | max), 100] | min / 100.0 }}
                 - if:
                     - condition: template
                       value_template: "{{ other_targets | length > 0 }}"
