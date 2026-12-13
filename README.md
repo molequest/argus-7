@@ -18,7 +18,7 @@ A local-first voice and smart-home terminal built on the Elecrow CrowPanel Advan
 | PDM microphone (on board) | `GPIO19/20` | Uses the USB data pins, so there is no USB serial log |
 | HLK-LD2450 radar | UART `GPIO43/44` | 256000 baud |
 | AHT20 and TSL2591 | I2C `0x38`, `0x29` | Temperature, humidity and light |
-| 3 W 8 ohm cavity speaker | Amplifier | Or a 4 ohm bookshelf speaker in Party Mode |
+| 3 W 8 ohm cavity speaker | Amplifier | The only speaker. Music Assistant applies its DSP |
 | 1S Li-ion cell (optional) | `GPIO2` | Read through a 100k/100k divider |
 
 I2C uses `GPIO15` (SDA) and `GPIO16` (SCL). The enclosure model is [`hardware/ArgusHub.FCStd`](hardware/ArgusHub.FCStd) (FreeCAD).

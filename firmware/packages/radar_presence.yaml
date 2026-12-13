@@ -368,7 +368,6 @@ script:
             lambda: "return id(page_hud)->is_showing();"
           then:
             - script.execute: refresh_hud_telemetry
-            - script.execute: update_audio_display
             - script.execute: update_hud_live_diagnostics
       - if:
           condition:

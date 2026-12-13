@@ -428,24 +428,6 @@ widgets:
             x: 8
             y: 6
             text: "AUDIO // I2S & DSP"
-        - obj:
-            id: btn_spk_profile
-            styles: hud_mini_btn
-            x: 172
-            y: 4
-            width: 80
-            height: 18
-            on_click:
-              - select.next:
-                  id: sel_speaker_profile
-                  cycle: true
-            widgets:
-              - label:
-                  id: lbl_spk_profile_btn
-                  align: CENTER
-                  text: "SPK: BIZ"
-                  text_font: font_data
-                  text_color: 0x00D1FF
         - label:
             id: lbl_aud_state
             styles: hud_data_dim
@@ -457,13 +439,13 @@ widgets:
             styles: hud_data
             x: 8
             y: 48
-            text: "Volume: 60% (Ceiling: 100%)"
+            text: "Volume: 60%"
         - label:
             id: lbl_aud_dsp
             styles: hud_data
             x: 8
             y: 71
-            text: "Cavity DSP: 300Hz HPF"
+            text: "Internal DSP: 300Hz HPF"
             text_color: 0x00D1FF
         - label:
             id: lbl_aud_eq

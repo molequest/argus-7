@@ -104,10 +104,6 @@ esphome:
         - media_player.unmute: { id: argus_media_player }
         - lambda: |-
             id(va_allow_speech) = true;
-            const bool restored_party = (id(sel_speaker_profile).current_option() == "Party / Hi-Fi (4Ω)");
-            id(g_speaker_profile_party) = restored_party;
-            if (restored_party) id(script_speaker_profile_party)->execute();
-            else id(script_speaker_profile_business)->execute();
 
             if (id(sel_screen_sleep_delay).current_option() == "Never") id(screen_sleep_timer).stop();
 
@@ -158,7 +154,7 @@ esphome:
             timeout: 10s
             condition:
               api.connected:
-        - script.execute: update_audio_display
+        - script.execute: update_media_display
         - script.execute: sync_all_lights_ui
         - script.execute: sync_lights_header
         - script.execute: script_refresh_temp_ui
@@ -522,7 +518,6 @@ globals:
   - { id: is_extra_dim, type: bool, restore_value: no, initial_value: 'false' }
   - { id: g_internal_backlight_adjustment, type: bool, restore_value: no, initial_value: 'false' }
   - { id: is_system_off, type: bool, restore_value: no, initial_value: 'false' }
-  - { id: g_speaker_profile_party, type: bool, restore_value: no, initial_value: 'false' }
   - { id: g_speaker_muted, type: bool, restore_value: no, initial_value: 'false' }
   - { id: g_last_vol_touch_ms, type: uint32_t, restore_value: no, initial_value: '0' }
   - { id: g_lux_fail_count, type: uint8_t, restore_value: no, initial_value: '0' }

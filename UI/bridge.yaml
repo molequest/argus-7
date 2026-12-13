@@ -136,8 +136,7 @@ script:
               (last_touch != 0U && (millis() - last_touch) < 1500U)) {
             return;
           }
-          const int max_cap = id(g_speaker_profile_party) ? 85 : 100;
-          const int pct = std::clamp(static_cast<int>(roundf(level * 100.0f)), 0, max_cap);
+          const int pct = std::clamp(static_cast<int>(roundf(level * 100.0f)), 0, 100);
           if (lv_slider_get_value(id(volumeSlider)) != pct) {
             lv_slider_set_value(id(volumeSlider), pct, LV_ANIM_OFF);
           }
@@ -155,16 +154,11 @@ script:
     then:
       - lambda: |-
           id(g_last_vol_touch_ms) = millis();
-          const int max_cap = id(g_speaker_profile_party) ? 85 : 100;
-          if (pct > max_cap) {
-            if (id(volumeSlider) != nullptr) lv_slider_set_value(id(volumeSlider), max_cap, LV_ANIM_OFF);
-            if (id(volumeDisplayLabel) != nullptr) lv_label_set_text_fmt(id(volumeDisplayLabel), "%d%%", max_cap);
-          }
       - delay: 100ms
       - lambda: "id(g_last_vol_touch_ms) = millis();"
       - media_player.volume_set:
           id: argus_media_player
-          volume: !lambda "return static_cast<float>(std::clamp(pct, 0, id(g_speaker_profile_party) ? 85 : 100)) / 100.0f;"
+          volume: !lambda "return static_cast<float>(std::clamp(pct, 0, 100)) / 100.0f;"
       - if:
           condition:
             api.connected:
@@ -173,7 +167,7 @@ script:
                 action: media_player.volume_set
                 data:
                   entity_id: ${media_player_entity}
-                  volume_level: !lambda "return to_string(static_cast<float>(std::clamp(pct, 0, id(g_speaker_profile_party) ? 85 : 100)) / 100.0f);"
+                  volume_level: !lambda "return to_string(static_cast<float>(std::clamp(pct, 0, 100)) / 100.0f);"
 
   - id: script_dispatch_media_play_pause
     mode: restart
