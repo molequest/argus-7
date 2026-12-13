@@ -874,7 +874,6 @@ script:
             and:
               - api.connected:
               - lambda: |-
-                  if (id(wg_tunnel)->is_enabled() && !id(wg_tunnel)->is_peer_up()) return false;
                   const auto st = id(argus_media_player).state;
                   return st == esphome::media_player::MEDIA_PLAYER_STATE_PLAYING ||
                          st == esphome::media_player::MEDIA_PLAYER_STATE_PAUSED;

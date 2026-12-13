@@ -12,7 +12,7 @@ This directory contains the server-side configurations connecting Argus-7 to Hom
                       |   (CrowPanel Advance 7.0")  |
                       +--------------+--------------+
                                      |
-                Native ESPHome API   |   TCP 6053 / WireGuard
+                Native ESPHome API   |   TCP 6053
                                      v
                       +-----------------------------+
                       |   Home Assistant Core       |

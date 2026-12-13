@@ -400,25 +400,16 @@ widgets:
             long_mode: CLIP
             text: "IP: Acquiring..."
         - label:
-            id: lbl_net_wg
-            styles: hud_data
-            x: 8
-            y: 88
-            width: 234
-            long_mode: CLIP
-            text: "WG: Disabled (LAN)"
-            text_color: 0x00D1FF
-        - label:
             id: lbl_net_power
             styles: hud_data
             x: 8
-            y: 110
+            y: 88
             text: "Power: ACTIVE"
             text_color: 0x00FF88
         - label:
             styles: hud_data_dim
             x: 8
-            y: 132
+            y: 110
             text: "NTP: SNTP + PCF8563 RTC"
 
   # Card 6: Audio I2S & DSP

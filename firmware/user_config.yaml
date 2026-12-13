@@ -48,13 +48,10 @@ battery_adc_pin: "GPIO2"
 battery_divider_ratio: "2.0"
 has_battery: "true"
 
-# Home network. The WireGuard tunnel stays off while the device is on this SSID or holds device_ip.
-home_wifi_ssid: "Your_WiFi_SSID"
+# Home network. The device uses device_ip as a static address on this network.
 device_ip: "192.168.1.50"
 lan_gateway: "192.168.1.1"
 lan_netmask: "255.255.255.0"
-lan_cidr: "192.168.1.0/24"
-wireguard_cidr: "10.10.0.0/24"
 timezone: "America/New_York"
 
 # Home Assistant and Music Assistant. Album art links that start with mass_public_url are

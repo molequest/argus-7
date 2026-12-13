@@ -12,7 +12,7 @@
 | :--- | :--- |
 | **[`argus-7.yaml`](./argus-7.yaml)** | Main ESPHome firmware configuration. |
 | **[`user_config.yaml`](./user_config.yaml)** | User-level substitutions (room name, entity IDs, radar bounds). |
-| **[`secrets.yaml.example`](./secrets.yaml.example)** | Template for Wi-Fi credentials, WireGuard keys, and API passwords. |
+| **[`secrets.yaml.example`](./secrets.yaml.example)** | Template for Wi-Fi credentials and the API encryption key. |
 | **[`argus_helpers.h`](./argus_helpers.h)** | Shared C++ helpers: HUD line writers, backlight curve, STC8 writes, LVGL SRAM guard. |
 | **[`packages/`](./packages/)** | `audio_voice_media`, `ha_sync_hud`, `power_env_sensors` and `radar_presence` packages. |
 | **[`components/`](./components/)** | Local copies of the `ld2450` and `micro_wake_word` components. |
@@ -45,7 +45,7 @@ Power On / Reset
   └── [Priority -100: Application & Network Initialization]
         1. Synchronize system clock from PCF8563 RTC.
         2. Unmute NS4168 audio amplifier (cmd 248 to STC8H @ 0x30) once clocks are stable.
-        3. Establish Wi-Fi connection and bring up WireGuard VPN interface.
+        3. Establish Wi-Fi connection.
         4. Connect to Home Assistant Native API.
         5. Start MicroWakeWord pipeline in PSRAM and render LVGL dashboard.
 ```
@@ -66,9 +66,8 @@ Power On / Reset
 4. **Radar Presence Tracking**:
    - UART multi-target tracking on GPIO43/44 at 256,000 baud.
    - 10-second watchdog heartbeat resets presence state if radar communication stalls.
-5. **Multi-Network Failover & WireGuard VPN**:
+5. **Wi-Fi**:
    - Prioritized Wi-Fi list (Home LAN -> Hotspot).
-   - Direct WireGuard VPN tunnel back to the Home Assistant host for remote voice control off-LAN.
    - `reboot_timeout: 0s` configured on both Wi-Fi and API to prevent unexpected reboots.
 
 ---
