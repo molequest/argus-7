@@ -41,7 +41,6 @@ class PreFlightValidator:
         target_host: str,
         timeout_seconds: float = 2.0,
         offline: bool = False,
-        fallback_host: str = "10.10.0.2",
     ) -> None:
         """Initialize target device settings and configuration path."""
         resolved_config = config_path.resolve()
@@ -53,7 +52,6 @@ class PreFlightValidator:
 
         self.config_path: Path = resolved_config
         self.target_host: str = target_host
-        self.fallback_host: str = fallback_host
         self.timeout_seconds: float = timeout_seconds
         self.offline: bool = offline
 
@@ -184,21 +182,12 @@ class PreFlightValidator:
             return True
 
         active_host = self.target_host
-        icmp_ready = self.check_icmp_reachability(active_host)
-        via_wireguard = False
-        if not icmp_ready and self.fallback_host and self.fallback_host != self.target_host:
-            if self.check_icmp_reachability(self.fallback_host):
-                active_host = self.fallback_host
-                icmp_ready = True
-                via_wireguard = True
-
-        if not icmp_ready:
+        if not self.check_icmp_reachability(active_host):
             print("[!] PRE-FLIGHT CHECK STATUS: DEVICE OFFLINE. VERIFY POWER OR RECOVER VIA USB-C.")
             return False
 
         if self.check_network_port(3232, "Safe OTA Receiver", host=active_host):
-            route_note = " (OFF-LAN VIA WIREGUARD)" if via_wireguard else ""
-            print(f"[+] PRE-FLIGHT CHECK STATUS: ALL GATES GREEN{route_note}. SAFE TO FLASH OVER-THE-AIR.")
+            print("[+] PRE-FLIGHT CHECK STATUS: ALL GATES GREEN. SAFE TO FLASH OVER-THE-AIR.")
             return True
         print(f"[!] WARNING: Host {active_host} online via ICMP, but OTA port 3232 is closed.")
         return False
@@ -214,10 +203,6 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument(
         "--host", type=str, default="192.168.1.50",
         help="IP address of the physical Argus-7 CrowPanel terminal.",
-    )
-    parser.add_argument(
-        "--wg-host", type=str, default="10.10.0.2",
-        help="Fallback WireGuard IP address to probe if LAN host is unreachable (empty disables fallback).",
     )
     parser.add_argument(
         "--timeout", type=float, default=2.0,
@@ -238,7 +223,6 @@ def main() -> int:
         target_host=args.host,
         timeout_seconds=args.timeout,
         offline=args.offline,
-        fallback_host=args.wg_host,
     )
     return 0 if validator.run_full_sweep() else 1
 

@@ -46,7 +46,6 @@ esphome:
               gpio_set_level(pin, 0U);
               gpio_set_pull_mode(pin, GPIO_PULLDOWN_ONLY);
             }
-            id(wg_tunnel)->disable();
         - component.update: rtc_time
 
     # Reserve excess internal DIRAM across LVGL setup so the 192 KB draw buffer stays in PSRAM
@@ -355,13 +354,10 @@ wifi:
   on_connect:
     - lambda: |-
         __atomic_store_n(&id(g_wifi_last_disc_reason), 0, __ATOMIC_RELAXED);
-    - script.execute: script_sync_wireguard_mode
     - script.execute: script_refresh_wifi_ui
     - script.execute: script_refresh_settings_ui
     - script.execute: script_update_hud_network_labels
   on_disconnect:
-    - lambda: |-
-        if (id(wg_tunnel)->is_enabled()) id(wg_tunnel)->disable();
     - script.execute: script_refresh_wifi_ui
     - script.execute: script_refresh_settings_ui
     - script.execute: script_update_hud_network_labels
@@ -378,22 +374,6 @@ time:
     on_time_sync:
       then:
         - pcf8563.write_time: rtc_time
-
-wireguard:
-  id: wg_tunnel
-  address: !secret wg_address
-  netmask: 255.255.255.255
-  private_key: !secret wg_private_key
-  peer_endpoint: !secret wg_peer_endpoint
-  peer_port: 51820
-  peer_public_key: !secret wg_peer_public_key
-  peer_allowed_ips:
-    - ${lan_cidr}
-    - ${wireguard_cidr}
-  peer_persistent_keepalive: 15s
-  update_interval: 10s
-  reboot_timeout: 0s
-  require_connection_to_proceed: false
 
 i2c:
   id: bus_a

@@ -350,10 +350,9 @@ interval:
           then:
             - script.execute: update_hud_live_diagnostics
 
-  # 30s WireGuard and Native API disconnect watchdog
+  # 30s Native API disconnect watchdog
   - interval: 30s
     then:
-      - script.execute: script_sync_wireguard_mode
       - if:
           condition:
             api.connected:
@@ -506,42 +505,6 @@ script:
                     sys_off ? "Power: OFF" : "Power: ACTIVE", sys_off ? 0xFF5555U : 0x00FF88U);
             - script.execute: script_update_hud_network_labels
 
-  - id: script_sync_wireguard_mode
-    mode: restart
-    then:
-      - lambda: |-
-          if (!esphome::network::is_connected()) {
-            if (id(wg_tunnel)->is_enabled()) id(wg_tunnel)->disable();
-            return;
-          }
-          bool on_home_lan = false;
-          std::string cur_ssid = id(wifi_ssid_txt).state;
-          if (cur_ssid.empty() && esphome::wifi::global_wifi_component != nullptr) {
-            char ssid_buf[esphome::wifi::SSID_BUFFER_SIZE] = {0};
-            cur_ssid = esphome::wifi::global_wifi_component->wifi_ssid_to(ssid_buf);
-          }
-          if (cur_ssid == "${home_wifi_ssid}") on_home_lan = true;
-          for (const auto &ip : network::get_ip_addresses()) {
-            char ip_buf[network::IP_ADDRESS_BUFFER_SIZE];
-            ip.str_to(ip_buf);
-            if (std::strcmp(ip_buf, "${device_ip}") == 0) {
-              on_home_lan = true;
-              break;
-            }
-          }
-          if (on_home_lan) {
-            if (id(wg_tunnel)->is_enabled()) {
-              ESP_LOGI("network", "Home LAN active; disabling WireGuard tunnel.");
-              id(wg_tunnel)->disable();
-            }
-          } else if (!id(wg_tunnel)->is_enabled()) {
-            ESP_LOGI("network", "Remote network (%s) active; enabling WireGuard tunnel.", cur_ssid.empty() ? "unknown" : cur_ssid.c_str());
-            id(wg_tunnel)->enable();
-            id(wg_tunnel)->update();
-          } else if (!id(wg_tunnel)->is_peer_up()) {
-            id(wg_tunnel)->update();
-          }
-
   - id: script_update_hud_network_labels
     mode: restart
     then:
@@ -590,28 +553,7 @@ script:
                   ip_hex = 0xFFD700U;
                 }
 
-                std::string wg_text;
-                uint32_t wg_hex = 0x888888U;
-                if (!has_ip || !esphome::network::is_connected()) {
-                  wg_text = "WG: Waiting (No IP)";
-                } else if (!id(wg_tunnel)->is_enabled()) {
-                  wg_text = "WG: Disabled (LAN)";
-                } else if (id(wg_tunnel)->is_peer_up()) {
-                  const time_t last_hs = id(wg_tunnel)->get_latest_handshake();
-                  if (last_hs > 0) {
-                    const time_t now_s = ::time(nullptr);
-                    wg_text = str_sprintf("WG: Up (HS: %llds ago)", (now_s > last_hs) ? static_cast<long long>(now_s - last_hs) : 0LL);
-                  } else {
-                    wg_text = "WG: Up (Connected)";
-                  }
-                  wg_hex = 0x00FF88U;
-                } else {
-                  wg_text = "WG: Handshaking...";
-                  wg_hex = 0xFFD700U;
-                }
-
-                static std::string s_last_wifi_txt, s_last_ip_txt, s_last_wg_txt;
-                static uint32_t s_last_wifi_hex = 0, s_last_ip_hex = 0, s_last_wg_hex = 0;
+                static std::string s_last_wifi_txt, s_last_ip_txt;
+                static uint32_t s_last_wifi_hex = 0, s_last_ip_hex = 0;
                 argus::set_label_cached(id(lbl_net_wifi), s_last_wifi_txt, s_last_wifi_hex, wifi_text, wifi_hex);
                 argus::set_label_cached(id(lbl_net_ip), s_last_ip_txt, s_last_ip_hex, ip_text, ip_hex);
-                argus::set_label_cached(id(lbl_net_wg), s_last_wg_txt, s_last_wg_hex, wg_text, wg_hex);

@@ -91,26 +91,9 @@ script:
               else if (disc_reason != 0) ip_str = str_sprintf("Err#%d", disc_reason);
             }
 
-            std::string wg_str = "WG: OFF";
-            if (ip_str == "No IP" || ip_str == "DHCP" || ip_str.rfind("Err#", 0) == 0 || !esphome::network::is_connected()) {
-              wg_str = "WG: No IP";
-            } else if (!id(wg_tunnel)->is_enabled()) {
-              wg_str = "WG: LAN";
-            } else if (id(wg_tunnel)->is_peer_up()) {
-              const time_t last_hs = id(wg_tunnel)->get_latest_handshake();
-              if (last_hs > 0) {
-                const time_t now_s = ::time(nullptr);
-                wg_str = str_sprintf("WG: UP (%llds)", (now_s > last_hs) ? static_cast<long long>(now_s - last_hs) : 0LL);
-              } else {
-                wg_str = "WG: UP";
-              }
-            } else {
-              wg_str = "WG: WAIT";
-            }
-
             static std::string s_last_wifi_line;
             argus::set_text_cached(id(wifiNameDisplayLabel), s_last_wifi_line,
-                str_sprintf("%s | %s | %s", safe_ssid.c_str(), ip_str.c_str(), wg_str.c_str()));
+                str_sprintf("%s | %s", safe_ssid.c_str(), ip_str.c_str()));
           }
 
           static bool s_last_spk_muted = false;

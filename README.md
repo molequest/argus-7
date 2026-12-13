@@ -6,7 +6,6 @@ A local-first voice and smart-home terminal built on the Elecrow CrowPanel Advan
 - **Touch dashboard**: lights, climate, weather and media, with a second page of live diagnostics
 - **Presence**: 24 GHz mmWave radar wakes and sleeps the screen
 - **Music**: plays from Music Assistant, with separate sound profiles for the internal and external speakers
-- **Away from home**: falls back to a hotspot and reaches Home Assistant over WireGuard
 
 ## Hardware
 
