@@ -67,7 +67,7 @@ Power On / Reset
    - UART multi-target tracking on GPIO43/44 at 256,000 baud.
    - 10-second watchdog heartbeat resets presence state if radar communication stalls.
 5. **Wi-Fi**:
-   - Prioritized Wi-Fi list (Home LAN -> Hotspot).
+   - One home network with a static address.
    - `reboot_timeout: 0s` configured on both Wi-Fi and API to prevent unexpected reboots.
 
 ---

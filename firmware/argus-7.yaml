@@ -341,16 +341,12 @@ wifi:
   networks:
     - ssid: !secret wifi_ssid
       password: !secret wifi_password
-      priority: 10
       manual_ip:
         static_ip: ${device_ip}
         gateway: ${lan_gateway}
         subnet: ${lan_netmask}
         dns1: ${lan_gateway}
         dns2: 1.1.1.1
-    - ssid: !secret hotspot_ssid
-      password: !secret hotspot_password
-      priority: 6
   on_connect:
     - lambda: |-
         __atomic_store_n(&id(g_wifi_last_disc_reason), 0, __ATOMIC_RELAXED);
