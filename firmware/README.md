@@ -60,9 +60,9 @@ Power On / Reset
 2. **Battery Telemetry & USB Power Fallback**:
    - Monitored via `GPIO2` (ADC1_CH1) with a 1:2 voltage divider (100kΩ / 100kΩ).
    - USB power is detected when the charger holds the cell at its float voltage (about 4.05-4.17 V on this ADC), when the voltage rises, or when no cell is fitted (the divider floats above 4.40 V; shown as `100%`, `"PWR: USB"`). Readings taken while audio plays are skipped.
-3. **Dual-Profile Acoustic Switching**:
-   - Runtime toggle between Business Mode (8Ω internal speaker, 300Hz HPF) and Party Mode (4Ω external speaker, 45Hz subsonic protection).
-   - Volume capped at 85% in Party Mode, 100% in Business Mode; the filters themselves are Music Assistant DSP profiles.
+3. **Speaker**:
+   - One fixed speaker: the internal 3W 8Ω cavity speaker. Music Assistant applies its DSP (300Hz high-pass and cavity EQ).
+   - Volume runs from 0 to 100%.
 4. **Radar Presence Tracking**:
    - UART multi-target tracking on GPIO43/44 at 256,000 baud.
    - 10-second watchdog heartbeat resets presence state if radar communication stalls.

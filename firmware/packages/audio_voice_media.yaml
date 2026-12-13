@@ -194,13 +194,6 @@ media_player:
                       decibel_reduction: 0
                       duration: 0.0s
 
-      - if:
-          condition:
-            lambda: "return id(g_speaker_profile_party) && (id(argus_media_player).volume > 0.855f);"
-          then:
-            - media_player.volume_set:
-                id: argus_media_player
-                volume: 85%
     media_pipeline:
       speaker: media_resampler
       format: WAV
@@ -614,26 +607,6 @@ image:
       - script.execute: script_rearm_wake_word
 
 select:
-  - platform: template
-    name: "Speaker Profile"
-    id: sel_speaker_profile
-    icon: "mdi:speaker-multiple"
-    entity_category: config
-    options:
-      - "Standard Internal (8Ω)"
-      - "Party / Hi-Fi (4Ω)"
-    initial_option: "Standard Internal (8Ω)"
-    optimistic: true
-    restore_value: true
-    set_action:
-      - if:
-          condition:
-            lambda: 'return x == "Party / Hi-Fi (4Ω)";'
-          then:
-            - script.execute: script_speaker_profile_party
-          else:
-            - script.execute: script_speaker_profile_business
-
   - platform: template
     name: "Voice Response Mode"
     id: sel_voice_response_mode
@@ -1204,7 +1177,6 @@ script:
                 }
 
                 const int32_t vol_pct = static_cast<int32_t>(roundf(id(argus_media_player).volume * 100.0f));
-                const int32_t max_cap = id(g_speaker_profile_party) ? 85 : 100;
                 const uint32_t play_hex = is_playing ? 0x00FF88U : 0x6688AAU;
 
                 const std::string &title = (id(ha_media_title).has_state() && !id(ha_media_title).state.empty()) ? id(ha_media_title).state : "";
@@ -1216,21 +1188,20 @@ script:
                 static std::string s_last_title, s_last_artist, s_last_album, s_last_src, s_last_ha_st;
                 static int32_t s_last_vol = -1;
                 static esphome::media_player::MediaPlayerState s_last_local_st = esphome::media_player::MEDIA_PLAYER_STATE_NONE;
-                static bool s_last_party = false, s_last_hud = false;
+                static bool s_last_hud = false;
 
                 const bool cur_hud = id(page_hud)->is_showing();
-                const bool cur_party = id(g_speaker_profile_party);
 
                 if (title == s_last_title && artist == s_last_artist && album == s_last_album &&
                     src == s_last_src && ha_st == s_last_ha_st && vol_pct == s_last_vol &&
-                    local_st == s_last_local_st && cur_party == s_last_party && cur_hud == s_last_hud &&
+                    local_st == s_last_local_st && cur_hud == s_last_hud &&
                     !id(g_media_display_dirty)) {
                   return;
                 }
                 id(g_media_display_dirty) = false;
                 s_last_title = title; s_last_artist = artist; s_last_album = album;
                 s_last_src = src; s_last_ha_st = ha_st; s_last_vol = vol_pct;
-                s_last_local_st = local_st; s_last_party = cur_party; s_last_hud = cur_hud;
+                s_last_local_st = local_st; s_last_hud = cur_hud;
 
                 if (id(lbl_media_status) != nullptr) {
                   char m_buf[160];
@@ -1267,8 +1238,8 @@ script:
                   argus::set_label(id(lbl_aud_state), st_txt, play_hex);
                 }
                 if (id(lbl_aud_vol) != nullptr) {
-                  char v_buf[48];
-                  snprintf(v_buf, sizeof(v_buf), "Volume: %ld%% (Ceiling: %ld%%)", static_cast<long>(vol_pct), static_cast<long>(max_cap));
+                  char v_buf[24];
+                  snprintf(v_buf, sizeof(v_buf), "Volume: %ld%%", static_cast<long>(vol_pct));
                   lv_label_set_text(id(lbl_aud_vol), v_buf);
                 }
                 if (id(lbl_aud_source) != nullptr) {
@@ -1302,53 +1273,6 @@ script:
                   else if (has_external_source) lv_label_set_text(id(artistDisplayLabel), "Connected - Ready");
                   else lv_label_set_text(id(artistDisplayLabel), "Argus-7 Audio");
                 }
-
-  - id: update_audio_display
-    mode: restart
-    then:
-      - lambda: |-
-          const bool party = id(g_speaker_profile_party);
-          const uint32_t col = party ? 0xFFD700U : 0x00D1FFU;
-          argus::set_label(id(lbl_spk_profile_btn), party ? "SPK: PARTY" : "SPK: BIZ", col);
-          if (id(btn_spk_profile) != nullptr) {
-            lv_obj_set_style_border_color(id(btn_spk_profile), lv_color_hex(col), LV_PART_MAIN);
-          }
-          argus::set_label(id(lbl_aud_dsp), party ? "Party DSP: 45Hz Subsonic" : "Cavity DSP: 300Hz HPF", col);
-          if (id(lbl_aud_eq) != nullptr) {
-            lv_label_set_text(id(lbl_aud_eq), party ? "PEQ: +3.5dB 80Hz, +3dB Air" : "PEQ: 550Hz, 1kHz, 3.2kHz");
-          }
-      - script.execute: update_media_display
-
-  - id: script_speaker_profile_party
-    mode: restart
-    then:
-      - globals.set:
-          id: g_speaker_profile_party
-          value: 'true'
-      - if:
-          condition:
-            lambda: "return id(argus_media_player).volume > 0.855f;"
-          then:
-            - media_player.volume_set:
-                id: argus_media_player
-                volume: 85%
-      - mixer_speaker.apply_ducking:
-          id: chime_spk_mixer_input
-          decibel_reduction: 1
-          duration: 0.0s
-      - script.execute: update_audio_display
-
-  - id: script_speaker_profile_business
-    mode: restart
-    then:
-      - globals.set:
-          id: g_speaker_profile_party
-          value: 'false'
-      - mixer_speaker.apply_ducking:
-          id: chime_spk_mixer_input
-          decibel_reduction: 0
-          duration: 0.0s
-      - script.execute: update_audio_display
 
   - id: script_wake_chime
     mode: restart
