@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# One room tile on the LIGHTS page. canvas.yaml includes it once for each room, with the vars
+# room (1 to 6), room_name, x and y. Widget IDs follow the room number: room1_toggle, room2_brightness.
+# The tile switches the room on and off and sets its brightness. Its color button opens the
+# shared warmth and color panel (lightDetailBackdrop in canvas.yaml).
+obj:
+  id: room${room}_tile
+  x: ${x}
+  y: ${y}
+  width: 381
+  height: 113
+  scrollable: false
+  scrollbar_mode: "OFF"
+  bg_color: 0xFFFFFF
+  bg_opa: 0%
+  border_width: 2
+  border_color: 0xFFFFFF
+  border_opa: 60%
+  radius: 13
+  pad_all: 0
+  widgets:
+    - label:
+        id: room${room}_name
+        x: 16
+        y: 12
+        width: 200
+        height: 24
+        text: "${room_name}"
+        text_color: 0xFFFFFF
+        text_font: comfortaa_20b
+        long_mode: DOT
+    # OFF, ON, or the brightness in percent
+    - label:
+        id: room${room}_toggle_label
+        x: 16
+        y: 44
+        width: 150
+        height: 20
+        text: "--"
+        text_color: 0x656772
+        text_font: comfortaa_17
+    - button:
+        id: room${room}_more
+        x: 228
+        y: 10
+        width: 52
+        height: 44
+        bg_color: 0x3D3A45
+        radius: 13
+        border_width: 1
+        border_color: 0xFFFFFF
+        border_opa: 40%
+        on_click:
+          - script.execute:
+              id: script_open_light_detail
+              room: ${room}
+        widgets:
+          - label:
+              align: CENTER
+              text: "\U000F03D8"
+              text_font: mdi_icons_30
+              text_color: 0xFFFFFF
+              clickable: false
+    - switch:
+        id: room${room}_toggle
+        x: 296
+        y: 14
+        width: 70
+        height: 36
+        bg_color: 0xC4BCD5
+        bg_opa: 45%
+        radius: 9999
+        checked:
+          bg_color: 0xC4BCD5
+        indicator:
+          checked:
+            bg_color: 0x9A5D95
+        knob:
+          bg_color: 0xFFFFFF
+          shadow_color: 0x000000
+          shadow_width: 8
+          shadow_opa: 100%
+        on_value:
+          - script.execute:
+              id: dispatch_room_toggle
+              room: ${room}
+    # Brightness 1 to 100%. Moving it also turns the room on.
+    - slider:
+        id: room${room}_brightness
+        x: 20
+        y: 80
+        width: 341
+        height: 16
+        min_value: 1
+        max_value: 100
+        value: 1
+        bg_color: 0xC4BCD5
+        bg_opa: 20%
+        radius: 9999
+        knob:
+          bg_color: 0xFFFFFF
+          bg_opa: 100%
+          pad_all: 2
+        indicator:
+          bg_color: 0x9A5D9F
+          bg_opa: 100%
+          radius: 9999
+        animated: false
+        on_value:
+          - script.execute:
+              id: dispatch_room_brightness
+              room: ${room}
+              pct: !lambda 'return static_cast<int>(roundf(x));'

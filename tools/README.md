@@ -34,7 +34,7 @@ python3 tools/ui_check.py
 python3 tools/ui_check.py --font-dir path/to/.esphome/font
 ```
 
-It reads the pages `UI/canvas.yaml` and `UI/hud.yaml`, and each file that they include with `!include`, such as the six room tabs from `UI/room_tab.yaml`. It also reads the other `UI/*.yaml` files and the firmware packages for lambdas that write labels. It reports:
+It reads the pages `UI/canvas.yaml` and `UI/hud.yaml`, and each file that they include with `!include`, such as the six room tiles from `UI/room_tile.yaml`. It also reads the other `UI/*.yaml` files and the firmware packages for lambdas that write labels. It reports:
 
 - a widget that goes past its parent or the 800x480 screen
 - a widget ID that is used twice

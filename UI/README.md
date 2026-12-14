@@ -7,7 +7,7 @@ This folder holds the LVGL pages, the code that connects them to sensors and Hom
 | File | Contents |
 | :--- | :--- |
 | [`canvas.yaml`](canvas.yaml) | Home dashboard page (`canvas_1`) |
-| [`room_tab.yaml`](room_tab.yaml) | One room tab on the LIGHTS page. `canvas.yaml` includes it six times with the vars `room` and `room_name` |
+| [`room_tile.yaml`](room_tile.yaml) | One room tile on the LIGHTS page. `canvas.yaml` includes it six times with the vars `room`, `room_name`, `x` and `y` |
 | [`hud.yaml`](hud.yaml) | Diagnostics page (`page_hud`) with six cards: memory, radar, voice, environment, network and audio |
 | [`bridge.yaml`](bridge.yaml) | Scripts and handlers that move sensor and Home Assistant state into the widgets, and send touches back |
 | [`fonts.yaml`](fonts.yaml) | Font and glyph definitions |
@@ -18,8 +18,8 @@ This folder holds the LVGL pages, the code that connects them to sensors and Hom
 The display is 800x480 in its native orientation. GT911 touch is read every 16 ms.
 
 - **Home dashboard** (`canvas_1`) has four tabs:
-  - **HOME**: whole-house and half-house light switches, now playing with volume, a climate summary, and outdoor weather.
-  - **LIGHTS**: one tab for each of six rooms, with on/off, brightness, warmth and color. Widget IDs follow the room number, for example `room3_toggle`.
+  - **HOME**: whole-house and half-house light switches, now playing with volume, a climate summary, and outdoor weather. See [Weather card](#weather-card).
+  - **LIGHTS**: all six rooms on one page. See [Lights](#lights).
   - **CLIMATE**: the thermostat, room temperature and humidity, and 4-hour trend charts. See [Thermostat](#thermostat).
   - **SETTINGS**: temperature and time units, speaker and microphone mute, restart, screen off, the diagnostics page, and the Wi-Fi network, address and signal.
 - A header bar shows the Wi-Fi signal, battery and time. The battery icon shows the charge level, also while charging. With no cell fitted, it shows a plug and "USB".
@@ -39,7 +39,22 @@ The CLIMATE tab controls the `climate_entity` thermostat. Home Assistant stays t
 - The panel shows its own value for up to 15 seconds, until Home Assistant reports it. If Home Assistant does not, the dial goes back to the real target.
 - The panel sends no target while the thermostat is off or in its eco preset, because many thermostats refuse it then.
 - The status line shows what the thermostat is doing: HEATING, COOLING, IDLE or OFF, and ECO when that preset is on.
-- The mode button switches between `climate_on_mode` and off. The ECO button switches between `climate_eco_preset` and `climate_normal_preset`. Leave `climate_eco_preset` empty to hide the ECO button.
+- The mode button steps through the thermostat's own modes, from its `hvac_modes` attribute. With heat and off, one tap switches between them. Taps in a row pick a mode, and the panel sends one value.
+- The ECO button appears only when the thermostat has an `eco` preset. It switches between `eco` and `none`, or the first other preset.
+
+## Lights
+
+The LIGHTS tab shows one tile for each room, in two columns.
+
+- The switch turns the room on or off. The text under the room name shows OFF, or the brightness while the room is on.
+- The slider sets the brightness. It follows the room's brightness in Home Assistant. Moving it also turns the room on.
+- The color button opens a panel with a warmth slider and seven colors for that room. Tap DONE or outside the panel to close it.
+
+Widget IDs follow the room number, for example `room3_toggle` and `room3_brightness`.
+
+## Weather card
+
+The HOME weather card shows an icon and a name for the condition, the outdoor temperature, and "feels like" when there is one. Below that it lists humidity, wind with its direction, dew point, rain, UV and cloud cover. A row appears only when Home Assistant has a value for it. Set the entities in `user_config.yaml`. Wind direction comes from the weather entity's `wind_bearing` attribute.
 
 ## Fonts
 

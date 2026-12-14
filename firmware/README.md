@@ -40,7 +40,7 @@ The amplifier stays off until audio plays, and turns off again after the audio s
 - **Battery**: read on `GPIO2` through a 100k/100k divider. The firmware shows USB power when the charger holds the cell at its float voltage, when the voltage rises, or when no cell is fitted. With no cell, the divider reads above 4.40 V. Readings taken during audio are skipped.
 - **Wi-Fi**: one network with a static address. Wi-Fi and the API use `reboot_timeout: 0s`, so a lost connection does not restart the device.
 - **Weather card**: shows outdoor values only. A value with no entity shows `--`. Set the entities, attributes and units in `user_config.yaml`.
-- **Thermostat**: the CLIMATE tab sets the target, mode and eco preset of `climate_entity` through Home Assistant actions. Set `climate_on_mode`, `climate_eco_preset` and `climate_normal_preset` in `user_config.yaml`. The panel sends no target while the thermostat is off or in eco. Details: [`../UI/README.md`](../UI/README.md#thermostat).
+- **Thermostat**: the CLIMATE tab sets the target, mode and eco preset of `climate_entity` through Home Assistant actions. The modes and presets come from the thermostat itself. The panel sends no target while the thermostat is off or in eco. Details: [`../UI/README.md`](../UI/README.md#thermostat).
 
 ## Build
 
