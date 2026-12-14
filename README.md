@@ -4,7 +4,7 @@ Argus-7 is a local voice and smart-home terminal for the Elecrow CrowPanel Advan
 
 - **Voice**: the panel listens for the `okay_nabu` wake word. Home Assistant Assist does speech recognition and intents.
 - **Local commands**: example sentences control lights in up to three rooms at once, music playback and volume, weather, and the panel's own pages. They run without an LLM.
-- **Touch dashboard**: pages for home, lights, climate and settings, plus a diagnostics page.
+- **Touch dashboard**: pages for home, lights, climate and settings, plus a diagnostics page. The climate page controls the thermostat: target, mode and eco preset.
 - **Presence**: a 24 GHz mmWave radar turns the screen on and off.
 - **Music**: plays from Music Assistant through the internal speaker. Music Assistant applies a filter and EQ for the speaker cavity.
 

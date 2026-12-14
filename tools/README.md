@@ -31,18 +31,23 @@ The network check uses ICMP and the OTA port only. It does not open the ESPHome 
 
 ```bash
 python3 tools/ui_check.py
+python3 tools/ui_check.py --font-dir path/to/.esphome/font
 ```
 
-It reads `UI/canvas.yaml`, `UI/hud.yaml`, `UI/bridge.yaml`, `UI/fonts.yaml` and the firmware packages. It reports:
+It reads the pages `UI/canvas.yaml` and `UI/hud.yaml`, and each file that they include with `!include`, such as the six room tabs from `UI/room_tab.yaml`. It also reads the other `UI/*.yaml` files and the firmware packages for lambdas that write labels. It reports:
 
 - a widget that goes past its parent or the 800x480 screen
 - a widget ID that is used twice
 - a font that is not defined
+- a button, dropdown or switch that is less than 36 px on a side
 - text with characters that its font does not hold, in YAML or in a lambda that writes a label
+- static label text that is wider than its label
 - user-facing text that says Standby instead of Off
 - a flag call with `LV_OBJ_FLAG_HIDDEN` instead of `lv_obj_set_hidden()`
 
 Fonts with `ignore_missing_glyphs: true` draw a missing character as nothing, and the build gives no error. This check finds those cases before a flash. Fonts that use Google glyphsets are not checked for glyphs, because the script cannot list their characters.
+
+The width check measures text with Pillow and the real font files. `esphome config` downloads the Google Fonts to `firmware/.esphome/font/`. Use `--font-dir` for another font cache. Without Pillow or the font files, the check skips the width test and says so. Labels with `long_mode: DOT` or a scroll mode are not measured, because they shorten long text on purpose.
 
 ## resolve_music_assistant.py
 
