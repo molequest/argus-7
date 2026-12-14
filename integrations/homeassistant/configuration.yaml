@@ -96,17 +96,65 @@ intent_script:
       - stop: "Done"
         response_variable: play_res
 
+  # Chime on success. Speak the script's message when no player matched or the volume did not change.
   ControlMusic:
     speech:
-      text: "[CHIME]"
+      text: >-
+        {% set r = action_response if (action_response is defined and action_response) else {} %}
+        {% if r.get('status', 'error') == 'ok' %}[CHIME]{% else %}{{ r.get('message') or 'Sorry, the music control failed.' }}{% endif %}
     action:
       - action: script.control_music
         continue_on_error: true
+        response_variable: ctl_res
         data:
           command: "{{ command }}"
           volume_level: >-
             {{ [([volume_level | default(60) | float, 0] | max), 100] | min | int }}
           speaker: "{{ speaker | default('') }}"
+      - variables:
+          ctl_out: >-
+            {{ ctl_res if (ctl_res is defined and ctl_res) else {'status': 'error', 'message': 'Sorry, the music control failed.'} }}
+      - stop: "Done"
+        response_variable: ctl_out
+
+  # Two- and three-room lights (custom_sentences/en/light_multi_area.yaml). Room slots hold light entity IDs.
+  LightAreas:
+    action:
+      - variables:
+          targets: >-
+            {{ [room_1 | default(''), room_2 | default(''), room_3 | default('')]
+               | select('match', 'light\.') | unique | list }}
+      - choose:
+          - conditions: "{{ state == 'off' }}"
+            sequence:
+              - action: light.turn_off
+                target:
+                  entity_id: "{{ targets }}"
+          - conditions: "{{ brightness is defined }}"
+            sequence:
+              - action: light.turn_on
+                target:
+                  entity_id: "{{ targets }}"
+                data:
+                  brightness_pct: "{{ brightness | int }}"
+        default:
+          - action: light.turn_on
+            target:
+              entity_id: "{{ targets }}"
+      - variables:
+          light_res: >-
+            {% set ns = namespace(names=[]) %}
+            {% for t in targets %}
+              {% set ns.names = ns.names + [(state_attr(t, 'friendly_name') or t) | lower] %}
+            {% endfor %}
+            {{ {'names': ns.names} }}
+      - stop: "Done"
+        response_variable: light_res
+    speech:
+      text: >-
+        {% set n = action_response.names if (action_response is defined and action_response) else [] %}
+        {% set joined = (n[:-1] | join(', ') ~ ' and ' ~ n[-1]) if n | length > 1 else (n | join('')) %}
+        {% if brightness is defined %}Set the brightness of the {{ joined }} to {{ brightness | int }} percent.{% else %}Turned {{ state }} the {{ joined }}.{% endif %}
 
   WhatsPlaying:
     action:

@@ -97,6 +97,13 @@ intents:
           - "raise [the] [volume|music] [on [the] {speaker}]"
           - "louder [on [the] {speaker}]"
           - "make it louder [on [the] {speaker}]"
+          # "a bit" forms went to the LLM before 2026-12-14
+          - "turn [the] [volume|music] up <a_bit> [on [the] {speaker}]"
+          - "turn up [the] [volume|music] <a_bit> [on [the] {speaker}]"
+          - "turn it up <a_bit> [on [the] {speaker}]"
+          - "(bring|put) [the] (volume|music) up [<a_bit>] [on [the] {speaker}]"
+          - "(raise|increase) [the] [volume|music] <a_bit> [on [the] {speaker}]"
+          - "[make it] [a] (bit|little) louder [on [the] {speaker}]"
         slots:
           command: "volume_up"
       - sentences:
@@ -110,6 +117,12 @@ intents:
           - "quieter [on [the] {speaker}]"
           - "make it quieter [on [the] {speaker}]"
           - "softer [on [the] {speaker}]"
+          - "turn [the] [volume|music] down <a_bit> [on [the] {speaker}]"
+          - "turn down [the] [volume|music] <a_bit> [on [the] {speaker}]"
+          - "turn it down <a_bit> [on [the] {speaker}]"
+          - "(bring|put) [the] (volume|music) down [<a_bit>] [on [the] {speaker}]"
+          - "(lower|decrease) [the] [volume|music] <a_bit> [on [the] {speaker}]"
+          - "[make it] [a] (bit|little) quieter [on [the] {speaker}]"
         slots:
           command: "volume_down"
       - sentences:
@@ -124,14 +137,34 @@ intents:
           - "(turn|bring|put) it [down|up] (to|at) {volume_level}[%| percent] [on [the] {speaker}]"
           - "set [the] {speaker} volume [to|at] {volume_level}[%| percent]"
           - "(turn|change|put|bring) [the] {speaker} volume [down|up] (to|at) {volume_level}[%| percent]"
+          # Forms that the LLM got before 2026-12-14 ("turn down the volume to 20", "volume at 50%")
+          - "volume at {volume_level}[%| percent] [on [the] {speaker}]"
+          - "(turn|bring|put) (down|up) [the|your] (volume|music) (to|at) {volume_level}[%| percent] [on [the] {speaker}]"
+          - "set your volume [to|at] {volume_level}[%| percent] [on [the] {speaker}]"
+          - "set (it|yourself) to {volume_level}[%| percent]"
         slots:
           command: "set_volume"
+      - sentences:
+          - "mute [the] [music|volume|sound|audio|speaker] [on [the] {speaker}]"
+          - "mute [the] {speaker}"
+        slots:
+          command: "mute"
+      - sentences:
+          - "unmute [the] [music|volume|sound|audio|speaker] [on [the] {speaker}]"
+          - "unmute [the] {speaker}"
+        slots:
+          command: "unmute"
       - sentences:
           - "skip [on [the] {speaker}]"
           - "next [on [the] {speaker}]"
           - "skip [this|the] [song|track] [on [the] {speaker}]"
           - "next [song|track] [on [the] {speaker}]"
           - "skip to [the] next [song|track] [on [the] {speaker}]"
+          # "Play the next song" matched PlayMusic with the query "the next" before 2026-12-14
+          - "play [the] next (song|track|one) [on [the] {speaker}]"
+          - "go to [the] next (song|track|one) [on [the] {speaker}]"
+          - "next one [on [the] {speaker}]"
+          - "skip (it|this one) [on [the] {speaker}]"
         slots:
           command: "next"
       - sentences:
@@ -141,6 +174,10 @@ intents:
           - "go back [on [the] {speaker}]"
           - "previous [song|track] [on [the] {speaker}]"
           - "prev [song|track] [on [the] {speaker}]"
+          - "play [the] previous (song|track|one) [on [the] {speaker}]"
+          - "play [the] last (song|track|one) again [on [the] {speaker}]"
+          - "go [back] to [the] previous (song|track|one) [on [the] {speaker}]"
+          - "go back [a|one] (song|track) [on [the] {speaker}]"
         slots:
           command: "previous"
       - sentences:
@@ -196,6 +233,9 @@ intents:
           - "play this on [the] {speaker}"
           - "switch music to [the] {speaker}"
           - "transfer playback to [the] {speaker}"
+
+expansion_rules:
+  a_bit: "[a] (bit|little|little bit|tad|touch|notch)"
 
 lists:
   query:

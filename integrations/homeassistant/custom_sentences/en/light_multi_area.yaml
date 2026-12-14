@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+language: "en"
+# Two- and three-room light commands ("turn on the mudroom and living room lights").
+# The built-in light intents take one area, so these commands went to the LLM, which
+# answered without a tool call. Targets are the room light groups, so the Argus-7
+# screen light is never switched with a room. Handler: intent_script LightAreas.
+intents:
+  LightAreas:
+    data:
+      - sentences:
+          - "(turn|switch) on [the] <light_rooms> [light|lights]"
+          - "(turn|switch) [the] <light_rooms> [light|lights] on"
+          - "[the] <light_rooms> (light|lights) on"
+          - "(turn|switch) on [the] (light|lights) in [the] <light_rooms>"
+          - "(turn|switch) [the] (light|lights) in [the] <light_rooms> on"
+        slots:
+          state: "on"
+      - sentences:
+          - "(turn|switch) off [the] <light_rooms> [light|lights]"
+          - "(turn|switch) [the] <light_rooms> [light|lights] off"
+          - "[the] <light_rooms> (light|lights) off"
+          - "(turn|switch) off [the] (light|lights) in [the] <light_rooms>"
+          - "(turn|switch) [the] (light|lights) in [the] <light_rooms> off"
+        slots:
+          state: "off"
+      - sentences:
+          - "(set|dim|turn|bring) [the] <light_rooms> [light|lights] [brightness] (to|at) {light_pct:brightness}[%| percent]"
+          - "(set|dim|turn|bring) [the] (light|lights) in [the] <light_rooms> (to|at) {light_pct:brightness}[%| percent]"
+        slots:
+          state: "on"
+
+expansion_rules:
+  light_rooms: "(<two_light_rooms>|<three_light_rooms>)"
+  two_light_rooms: "{light_room:room_1} [light|lights] and [the] {light_room:room_2}"
+  three_light_rooms: "{light_room:room_1} [light|lights][,] [and] [the] {light_room:room_2} [light|lights][,] and [the] {light_room:room_3}"
+
+lists:
+  light_pct:
+    range:
+      type: "percentage"
+      from: 0
+      to: 100
+  # One value per room. "out" is the room's light group, so a panel screen light is never included.
+  light_room:
+    values:
+      - in: "(mudroom|mud room)"
+        out: "light.mudroom_lights"
+      - in: "(entrance|entryway|hallway)"
+        out: "light.entrance_lights"
+      - in: "living room"
+        out: "light.living_room_lights"
+      - in: "dining room"
+        out: "light.dining_room_lights"
+      - in: "kitchen"
+        out: "light.kitchen_lights"
+      - in: "office"
+        out: "light.office_lights"
+      - in: "front half"
+        out: "light.front_half_lights"
+      - in: "back half"
+        out: "light.back_half_lights"
