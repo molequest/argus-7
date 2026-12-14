@@ -88,8 +88,7 @@ class PreFlightValidator:
 
         repo_root = self.config_path.parent.parent
         if (repo_root / "UI" / "canvas.yaml").exists():
-            report = ui_check.Report()
-            ui_check.check_code(repo_root, ui_check.check_pages(repo_root, report), report)
+            report, _ = ui_check.check_all(repo_root)
             errors.extend(f"Gate 5 UI check: {err}" for err in report.errors)
         else:
             errors.append(f"Gate 5 UI files not found under {repo_root / 'UI'}")
