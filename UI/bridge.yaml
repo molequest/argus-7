@@ -76,32 +76,12 @@ script:
           argus::style_toggle_pair(is_24 ? id(hr24Button) : id(hr12Button),
                                    is_24 ? id(hr12Button) : id(hr24Button));
 
-          if (id(wifiNameDisplayLabel) != nullptr) {
-            const argus::WifiSnapshot net = argus::read_wifi_snapshot();
-
-            std::string safe_ssid = id(wifi_ssid_txt).state;
-            if (safe_ssid.empty() && !net.live_ssid.empty()) safe_ssid = net.live_ssid;
-            if (safe_ssid.empty() && !net.target_ssid.empty()) safe_ssid = str_sprintf("Try:%s", net.target_ssid.c_str());
-            if (safe_ssid.empty()) safe_ssid = "Scanning";
-
-            std::string ip_str = !net.ip.empty() ? net.ip : "No IP";
-            if (ip_str == "No IP") {
-              const int disc_reason = __atomic_load_n(&id(g_wifi_last_disc_reason), __ATOMIC_RELAXED);
-              if (!net.live_ssid.empty()) ip_str = "DHCP";
-              else if (disc_reason != 0) ip_str = str_sprintf("Err#%d", disc_reason);
-            }
-
-            static std::string s_last_wifi_line;
-            argus::set_text_cached(id(wifiNameDisplayLabel), s_last_wifi_line,
-                str_sprintf("%s | %s", safe_ssid.c_str(), ip_str.c_str()));
-          }
-
           static bool s_last_spk_muted = false;
           static bool s_spk_init_done = false;
           const bool spk_muted = id(g_speaker_muted);
-          if (id(muteMicButtonLabel) != nullptr) {
-            lv_label_set_text(id(muteMicButtonLabel), spk_muted ? "UNMUTE" : "MUTE");
-            lv_obj_set_style_bg_color(id(muteMicButton), lv_color_hex(spk_muted ? 0x3D3A45U : 0x9A5D9FU), LV_PART_MAIN);
+          if (id(muteSpeakerButtonLabel) != nullptr) {
+            lv_label_set_text(id(muteSpeakerButtonLabel), spk_muted ? "UNMUTE" : "MUTE");
+            lv_obj_set_style_bg_color(id(muteSpeakerButton), lv_color_hex(spk_muted ? 0x3D3A45U : 0x9A5D9FU), LV_PART_MAIN);
             if (id(speakerIcon) != nullptr) {
               lv_obj_set_style_text_color(id(speakerIcon), lv_color_hex(spk_muted ? 0xFF5555U : 0xFFFFFFU), LV_PART_MAIN);
             }
@@ -115,10 +95,10 @@ script:
             s_spk_init_done = true;
           }
 
-          if (id(muteSpeakerButtonLabel) != nullptr) {
+          if (id(muteMicButtonLabel) != nullptr) {
             const bool mic_muted = !id(sw_wake_word).state;
-            lv_label_set_text(id(muteSpeakerButtonLabel), mic_muted ? "UNMUTE" : "MUTE");
-            lv_obj_set_style_bg_color(id(muteSpeakerButton), lv_color_hex(mic_muted ? 0x3D3A45U : 0x9A5D9FU), LV_PART_MAIN);
+            lv_label_set_text(id(muteMicButtonLabel), mic_muted ? "UNMUTE" : "MUTE");
+            lv_obj_set_style_bg_color(id(muteMicButton), lv_color_hex(mic_muted ? 0x3D3A45U : 0x9A5D9FU), LV_PART_MAIN);
             if (id(microphoneIcon) != nullptr) {
               lv_obj_set_style_text_color(id(microphoneIcon), lv_color_hex(mic_muted ? 0xFF5555U : 0xFFFFFFU), LV_PART_MAIN);
             }
@@ -281,23 +261,30 @@ script:
             s_last_is_chg = cur_chg;
             s_last_bat_pct = cur_pct;
 
-            char b_buf[16];
-            snprintf(b_buf, sizeof(b_buf), "%d%%", cur_pct);
-            const uint32_t col = cur_usb ? 0x00FF88U : ((cur_pct < 20) ? 0xFF4444U : 0xFFFFFFU);
-            argus::set_label(id(batteryDisplayLabel), b_buf, col);
-
-            const char *glyph = "\U000F0084";
-            if (!cur_usb) {
-              static constexpr struct { int min_pct; const char *glyph; } kBatGlyphs[] = {
-                {95, "\U000F0079"}, {85, "\U000F0082"}, {75, "\U000F0081"}, {65, "\U000F0080"},
-                {55, "\U000F007F"}, {45, "\U000F007E"}, {35, "\U000F007D"}, {25, "\U000F007C"},
-                {15, "\U000F007B"}, {8,  "\U000F007A"}, {0,  "\U000F0083"},
-              };
-              glyph = "\U000F0083";
-              for (const auto &entry : kBatGlyphs) {
-                if (cur_pct >= entry.min_pct) { glyph = entry.glyph; break; }
+            struct BatGlyph { int min_pct; const char *glyph; };
+            static constexpr BatGlyph kBatGlyphs[] = {
+              {95, "\U000F0079"}, {85, "\U000F0082"}, {75, "\U000F0081"}, {65, "\U000F0080"},
+              {55, "\U000F007F"}, {45, "\U000F007E"}, {35, "\U000F007D"}, {25, "\U000F007C"},
+              {15, "\U000F007B"}, {8,  "\U000F007A"}, {0,  "\U000F0083"},
+            };
+            static constexpr BatGlyph kChgGlyphs[] = {
+              {95, "\U000F0085"}, {85, "\U000F008B"}, {75, "\U000F008A"}, {65, "\U000F089E"},
+              {55, "\U000F0089"}, {45, "\U000F089D"}, {35, "\U000F0088"}, {25, "\U000F0087"},
+              {15, "\U000F0086"}, {0,  "\U000F089F"},
+            };
+            auto pick = [cur_pct](const BatGlyph *table, size_t n) {
+              for (size_t i = 0; i < n; ++i) {
+                if (cur_pct >= table[i].min_pct) return table[i].glyph;
               }
-            }
+              return table[n - 1].glyph;
+            };
+
+            // USB without charging only happens with no cell fitted, so show a plug and no percentage
+            const bool no_cell = cur_usb && !cur_chg;
+            const uint32_t col = cur_usb ? 0x00FF88U : ((cur_pct < 20) ? 0xFF4444U : 0xFFFFFFU);
+            const char *glyph = no_cell ? "\U000F06A5"
+                : (cur_chg ? pick(kChgGlyphs, std::size(kChgGlyphs)) : pick(kBatGlyphs, std::size(kBatGlyphs)));
+            argus::set_label(id(batteryDisplayLabel), no_cell ? "USB" : str_sprintf("%d%%", cur_pct).c_str(), col);
             argus::set_label(id(batteryIcon), glyph, col);
           }
 
@@ -340,7 +327,31 @@ script:
           if (tier != s_last_wifi_tier) {
             s_last_wifi_tier = tier;
             argus::set_label(id(wifiStrengthIcon), glyph, hex);
+            argus::set_label(id(wifiSignalIcon), glyph, hex);
           }
+
+          if (id(mainTab) == nullptr || lv_tabview_get_tab_active(id(mainTab)) != 3U) return;
+          const argus::WifiSnapshot net = argus::read_wifi_snapshot();
+          std::string ssid = id(wifi_ssid_txt).state;
+          if (ssid.empty()) ssid = net.live_ssid;
+          if (ssid.empty() && !net.target_ssid.empty()) ssid = str_sprintf("Trying %s", net.target_ssid.c_str());
+          if (ssid.empty()) ssid = "Not connected";
+
+          std::string ip = net.ip;
+          if (ip.empty()) {
+            const int disc_reason = __atomic_load_n(&id(g_wifi_last_disc_reason), __ATOMIC_RELAXED);
+            ip = !net.live_ssid.empty() ? "Waiting for address"
+                : (disc_reason != 0 ? str_sprintf("None (error %d)", disc_reason) : std::string("None"));
+          }
+
+          static constexpr const char *kTierNames[5] = {"Not connected", "Weak", "Fair", "Good", "Strong"};
+          const std::string signal = (tier == 0) ? std::string(kTierNames[0])
+              : str_sprintf("%d dBm  %s", static_cast<int>(live_rssi), kTierNames[tier]);
+
+          static std::string s_last_ssid, s_last_ip, s_last_signal;
+          argus::set_text_cached(id(wifiNameDisplayLabel), s_last_ssid, ssid);
+          argus::set_text_cached(id(wifiAddressDisplayLabel), s_last_ip, ip);
+          argus::set_text_cached(id(wifiSignalDisplayLabel), s_last_signal, signal);
 
   - id: script_refresh_temp_ui
     mode: restart
@@ -359,6 +370,7 @@ script:
             }
             s_last_tgt_arc = -999;
             s_last_act_arc = -999;
+            id(g_climate_pending_until_ms) = 0U;
           }
 
           float target_f = id(g_target_temp_f);
@@ -368,16 +380,24 @@ script:
           }
           const float disp_target = is_f ? target_f : ((target_f - 32.0f) / 1.8f);
           const int tgt_arc_val = static_cast<int>(roundf(disp_target));
-          if (tgt_arc_val != s_last_tgt_arc) {
-            s_last_tgt_arc = tgt_arc_val;
-            char tgt_buf[16];
-            snprintf(tgt_buf, sizeof(tgt_buf), "%.0f°", disp_target);
+          // A target set on the panel stays on screen until Home Assistant reports it, or until the hold ends
+          bool pending = (id(g_climate_pending_until_ms) != 0U) &&
+                         (static_cast<int32_t>(id(g_climate_pending_until_ms) - millis()) > 0);
+          if (pending && tgt_arc_val == id(g_climate_pending_disp)) pending = false;
+          if (!pending) id(g_climate_pending_until_ms) = 0U;
+          const int shown = pending ? id(g_climate_pending_disp) : tgt_arc_val;
+          char tgt_buf[16];
+          snprintf(tgt_buf, sizeof(tgt_buf), "%d°", shown);
+          if (shown != s_last_tgt_arc) {
+            s_last_tgt_arc = shown;
             if (id(temperatureDisplayLabel) != nullptr) lv_label_set_text(id(temperatureDisplayLabel), tgt_buf);
-            if (id(temperatureArc) != nullptr) lv_arc_set_value(id(temperatureArc), tgt_arc_val);
-            if (id(temperatureArc_1) != nullptr && !lv_obj_has_state(id(temperatureArc_1), LV_STATE_PRESSED)) {
-              if (id(temperatureDisplayLabel_1) != nullptr) lv_label_set_text(id(temperatureDisplayLabel_1), tgt_buf);
-              lv_arc_set_value(id(temperatureArc_1), tgt_arc_val);
-            }
+            if (id(temperatureArc) != nullptr) lv_arc_set_value(id(temperatureArc), shown);
+          }
+          // The dial also snaps back after a drag that was not sent
+          if (id(temperatureArc_1) != nullptr && !lv_obj_has_state(id(temperatureArc_1), LV_STATE_PRESSED) &&
+              lv_arc_get_value(id(temperatureArc_1)) != shown) {
+            lv_arc_set_value(id(temperatureArc_1), shown);
+            if (id(temperatureDisplayLabel_1) != nullptr) lv_label_set_text(id(temperatureDisplayLabel_1), tgt_buf);
           }
 
           float disp_act = NAN;
@@ -512,6 +532,134 @@ script:
           id: script_render_trends
           sample_new: false
 
+  # Thermostat. Home Assistant stays the source of truth: the panel only shows its own value
+  # while a change is on the way.
+  - id: script_climate_set_target
+    mode: restart
+    parameters:
+      disp_val: int
+    then:
+      - lambda: |-
+          const bool is_f = (id(sel_temp_unit).current_option() == "Fahrenheit (°F)");
+          id(g_climate_pending_disp) = std::clamp(disp_val, is_f ? 50 : 10, is_f ? 90 : 32);
+          id(g_climate_pending_until_ms) = millis() + 15000U;
+      - script.execute: script_refresh_temp_ui
+      # Wait for more taps or drags, then send one value
+      - delay: 800ms
+      - if:
+          condition:
+            lambda: |-
+              // Home Assistant cannot change the target while the thermostat is off or in its eco preset
+              const std::string mode = id(ha_climate_mode).has_state() ? id(ha_climate_mode).state : "";
+              const std::string preset = id(ha_climate_preset).has_state() ? id(ha_climate_preset).state : "";
+              return api_apiserver_id->is_connected() && !mode.empty() && mode != "off" &&
+                     mode != "unknown" && mode != "unavailable" &&
+                     (std::string("${climate_eco_preset}").empty() || preset != "${climate_eco_preset}");
+          then:
+            - homeassistant.action:
+                action: climate.set_temperature
+                data:
+                  entity_id: ${climate_entity}
+                  temperature: !lambda |-
+                    const bool is_f = (id(sel_temp_unit).current_option() == "Fahrenheit (°F)");
+                    const float disp = static_cast<float>(id(g_climate_pending_disp));
+                    if (argus::unit_is_fahrenheit("${climate_temp_unit}")) {
+                      return to_string(static_cast<int>(roundf(is_f ? disp : (disp * 1.8f) + 32.0f)));
+                    }
+                    const float c = is_f ? (disp - 32.0f) / 1.8f : disp;
+                    return str_sprintf("%.1f", roundf(c * 2.0f) / 2.0f);
+          else:
+            - lambda: "id(g_climate_pending_until_ms) = 0U;"
+            - script.execute: script_refresh_temp_ui
+            - script.execute: script_refresh_climate_status
+
+  - id: script_climate_toggle_mode
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: |-
+              const std::string mode = id(ha_climate_mode).has_state() ? id(ha_climate_mode).state : "";
+              return api_apiserver_id->is_connected() && !mode.empty() && mode != "unknown" && mode != "unavailable";
+          then:
+            - lambda: "argus::set_label(id(climateModeButtonLabel), \"...\", 0xFFFFFFU);"
+            - homeassistant.action:
+                action: climate.set_hvac_mode
+                data:
+                  entity_id: ${climate_entity}
+                  hvac_mode: !lambda 'return std::string(id(ha_climate_mode).state == "off" ? "${climate_on_mode}" : "off");'
+            # If Home Assistant reports no change, put the real mode back on the button
+            - delay: 10s
+            - script.execute: script_refresh_climate_status
+
+  - id: script_climate_toggle_eco
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: |-
+              const std::string mode = id(ha_climate_mode).has_state() ? id(ha_climate_mode).state : "";
+              return api_apiserver_id->is_connected() && !std::string("${climate_eco_preset}").empty() &&
+                     !mode.empty() && mode != "off" && mode != "unknown" && mode != "unavailable";
+          then:
+            - homeassistant.action:
+                action: climate.set_preset_mode
+                data:
+                  entity_id: ${climate_entity}
+                  preset_mode: !lambda |-
+                    const bool eco = id(ha_climate_preset).has_state() && id(ha_climate_preset).state == "${climate_eco_preset}";
+                    return std::string(eco ? "${climate_normal_preset}" : "${climate_eco_preset}");
+
+  - id: script_refresh_climate_status
+    mode: restart
+    then:
+      - lambda: |-
+          const std::string mode = id(ha_climate_mode).has_state() ? id(ha_climate_mode).state : "";
+          const std::string action = id(ha_climate_action).has_state() ? id(ha_climate_action).state : "";
+          const std::string preset = id(ha_climate_preset).has_state() ? id(ha_climate_preset).state : "";
+          const bool known = !mode.empty() && mode != "unknown" && mode != "unavailable";
+          const bool off = known && mode == "off";
+          const bool eco = !std::string("${climate_eco_preset}").empty() && preset == "${climate_eco_preset}";
+          auto upper = [](std::string v) {
+            for (char &c : v) c = (c == '_') ? ' ' : static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            return v;
+          };
+
+          std::string status = "--";
+          uint32_t status_col = 0xC4BCD5U;
+          if (!known) {
+            status = api_apiserver_id->is_connected() ? "NO THERMOSTAT" : "OFFLINE";
+          } else if (off) {
+            status = "OFF";
+            status_col = 0x656772U;
+          } else if (action == "heating" || action == "preheating") {
+            status = "HEATING";
+            status_col = 0xFF8C42U;
+          } else if (action == "cooling") {
+            status = "COOLING";
+            status_col = 0x00D1FFU;
+          } else if (!action.empty() && action != "unknown" && action != "unavailable" && action != "None") {
+            status = upper(action);
+          } else {
+            status = upper(mode);
+          }
+          if (known && !off && eco) status += "  ECO";
+          static std::string s_last_status;
+          argus::set_text_cached(id(climateStatusLabel), s_last_status, status);
+          if (id(climateStatusLabel) != nullptr) {
+            lv_obj_set_style_text_color(id(climateStatusLabel), lv_color_hex(status_col), LV_PART_MAIN);
+          }
+
+          // Purple means on, as on the mute buttons
+          argus::set_label(id(climateModeButtonLabel), known ? (off ? "OFF" : upper(mode).c_str()) : "--", 0xFFFFFFU);
+          if (id(climateModeButton) != nullptr) {
+            lv_obj_set_style_bg_color(id(climateModeButton), lv_color_hex((known && !off) ? 0x9A5D9FU : 0x3D3A45U), LV_PART_MAIN);
+          }
+          if (id(climateEcoButton) != nullptr) {
+            lv_obj_set_hidden(id(climateEcoButton), std::string("${climate_eco_preset}").empty());
+            lv_obj_set_style_bg_color(id(climateEcoButton), lv_color_hex(eco ? 0x9A5D9FU : 0x3D3A45U), LV_PART_MAIN);
+          }
+
   # Room and zone lighting dispatchers and sync helpers
   - id: dispatch_room_toggle
     mode: queued
@@ -521,10 +669,10 @@ script:
     then:
       - lambda: |-
           if (room < 1 || room > 6) return;
-          lv_obj_t *btns[6] = {id(toggleButton), id(toggleButton_1), id(toggleButton_2),
-                               id(toggleButton_3), id(toggleButton_4), id(toggleButton_5)};
-          lv_obj_t *lbls[6] = {id(toggleButton_label), id(toggleButton_1_label), id(toggleButton_2_label),
-                               id(toggleButton_3_label), id(toggleButton_4_label), id(toggleButton_5_label)};
+          lv_obj_t *btns[6] = {id(room1_toggle), id(room2_toggle), id(room3_toggle),
+                               id(room4_toggle), id(room5_toggle), id(room6_toggle)};
+          lv_obj_t *lbls[6] = {id(room1_toggle_label), id(room2_toggle_label), id(room3_toggle_label),
+                               id(room4_toggle_label), id(room5_toggle_label), id(room6_toggle_label)};
           lv_obj_t *btn = btns[room - 1];
           if (btn == nullptr) return;
           const bool is_on = lv_obj_has_state(btn, LV_STATE_CHECKED);
@@ -537,8 +685,8 @@ script:
                 condition:
                   lambda: |-
                     if (room < 1 || room > 6) return false;
-                    lv_obj_t *btns[6] = {id(toggleButton), id(toggleButton_1), id(toggleButton_2),
-                                         id(toggleButton_3), id(toggleButton_4), id(toggleButton_5)};
+                    lv_obj_t *btns[6] = {id(room1_toggle), id(room2_toggle), id(room3_toggle),
+                                         id(room4_toggle), id(room5_toggle), id(room6_toggle)};
                     return (btns[room - 1] != nullptr) && lv_obj_has_state(btns[room - 1], LV_STATE_CHECKED);
                 then:
                   - homeassistant.action:
@@ -756,13 +904,13 @@ script:
     then:
       - lambda: |-
           esphome::homeassistant::HomeassistantBinarySensor *rooms[6] = {
-            id(ha_light_mudroom), id(ha_light_entrance), id(ha_light_living_room),
-            id(ha_light_dining_room), id(ha_light_kitchen), id(ha_light_office)
+            id(ha_light_room1), id(ha_light_room2), id(ha_light_room3),
+            id(ha_light_room4), id(ha_light_room5), id(ha_light_room6)
           };
-          lv_obj_t *btns[6] = {id(toggleButton), id(toggleButton_1), id(toggleButton_2),
-                               id(toggleButton_3), id(toggleButton_4), id(toggleButton_5)};
-          lv_obj_t *lbls[6] = {id(toggleButton_label), id(toggleButton_1_label), id(toggleButton_2_label),
-                               id(toggleButton_3_label), id(toggleButton_4_label), id(toggleButton_5_label)};
+          lv_obj_t *btns[6] = {id(room1_toggle), id(room2_toggle), id(room3_toggle),
+                               id(room4_toggle), id(room5_toggle), id(room6_toggle)};
+          lv_obj_t *lbls[6] = {id(room1_toggle_label), id(room2_toggle_label), id(room3_toggle_label),
+                               id(room4_toggle_label), id(room5_toggle_label), id(room6_toggle_label)};
           for (int i = 0; i < 6; ++i) {
             if (rooms[i]->has_state() && btns[i] != nullptr && lbls[i] != nullptr) {
               const bool st = rooms[i]->state;
@@ -792,10 +940,10 @@ script:
     then:
       - lambda: |-
           if (room < 1 || room > 6) return;
-          lv_obj_t *btns[6] = {id(toggleButton), id(toggleButton_1), id(toggleButton_2),
-                               id(toggleButton_3), id(toggleButton_4), id(toggleButton_5)};
-          lv_obj_t *lbls[6] = {id(toggleButton_label), id(toggleButton_1_label), id(toggleButton_2_label),
-                               id(toggleButton_3_label), id(toggleButton_4_label), id(toggleButton_5_label)};
+          lv_obj_t *btns[6] = {id(room1_toggle), id(room2_toggle), id(room3_toggle),
+                               id(room4_toggle), id(room5_toggle), id(room6_toggle)};
+          lv_obj_t *lbls[6] = {id(room1_toggle_label), id(room2_toggle_label), id(room3_toggle_label),
+                               id(room4_toggle_label), id(room5_toggle_label), id(room6_toggle_label)};
           lv_obj_t *btn = btns[room - 1], *lbl = lbls[room - 1];
           if (btn == nullptr || lbl == nullptr || lv_obj_has_state(btn, LV_STATE_CHECKED) == state) return;
           if (state) lv_obj_add_state(btn, LV_STATE_CHECKED);
@@ -809,8 +957,8 @@ script:
       - lambda: |-
           if (id(lightsLabel) == nullptr) return;
           esphome::homeassistant::HomeassistantBinarySensor *rooms[6] = {
-            id(ha_light_mudroom), id(ha_light_entrance), id(ha_light_living_room),
-            id(ha_light_dining_room), id(ha_light_kitchen), id(ha_light_office)
+            id(ha_light_room1), id(ha_light_room2), id(ha_light_room3),
+            id(ha_light_room4), id(ha_light_room5), id(ha_light_room6)
           };
           int count = 0;
           for (auto *r : rooms) {
