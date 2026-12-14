@@ -12,4 +12,4 @@ These files come from other projects and keep their original licenses.
 | `firmware/sounds/wake_word_short.flac` | `wake_word_triggered.flac` from the same set, cut to 0.3 s with a fade | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `firmware/sounds/error_chime.flac` | Made from the Home Assistant `acknowledge.mp3` above, modified for Argus-7 | [Apache-2.0](LICENSES/Apache-2.0.txt) |
 
-ESPHome downloads the Google Fonts and other libraries at build time; they are not part of this repository.
+ESPHome downloads the Google Fonts and other libraries at build time. They are not part of this repository.

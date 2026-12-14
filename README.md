@@ -1,11 +1,12 @@
 # Argus-7
 
-A local-first voice and smart-home terminal built on the Elecrow CrowPanel Advance 7.0" (ESP32-S3). It runs ESPHome and LVGL 9, talks to Home Assistant, and needs no cloud service.
+Argus-7 is a local voice and smart-home terminal for the Elecrow CrowPanel Advance 7.0" (ESP32-S3). It runs ESPHome and LVGL 9, connects to Home Assistant, and uses no cloud service.
 
-- **Voice**: on-device wake word (`okay_nabu`), then Home Assistant Assist for speech and intents
-- **Touch dashboard**: lights, climate, weather and media, with a second page of live diagnostics
-- **Presence**: 24 GHz mmWave radar wakes and sleeps the screen
-- **Music**: plays from Music Assistant, with separate sound profiles for the internal and external speakers
+- **Voice**: the panel listens for the `okay_nabu` wake word. Home Assistant Assist does speech recognition and intents.
+- **Local commands**: example sentences control lights in up to three rooms at once, music playback and volume, weather, and the panel's own pages. They run without an LLM.
+- **Touch dashboard**: pages for home, lights, climate and settings, plus a diagnostics page.
+- **Presence**: a 24 GHz mmWave radar turns the screen on and off.
+- **Music**: plays from Music Assistant through the internal speaker. Music Assistant applies a filter and EQ for the speaker cavity.
 
 ## Hardware
 
@@ -18,7 +19,7 @@ A local-first voice and smart-home terminal built on the Elecrow CrowPanel Advan
 | PDM microphone (on board) | `GPIO19/20` | Uses the USB data pins, so there is no USB serial log |
 | HLK-LD2450 radar | UART `GPIO43/44` | 256000 baud |
 | AHT20 and TSL2591 | I2C `0x38`, `0x29` | Temperature, humidity and light |
-| 3 W 8 ohm cavity speaker | Amplifier | The only speaker. Music Assistant applies its DSP |
+| 3 W 8 ohm cavity speaker | Amplifier | The only speaker |
 | 1S Li-ion cell (optional) | `GPIO2` | Read through a 100k/100k divider |
 
 I2C uses `GPIO15` (SDA) and `GPIO16` (SCL). The enclosure model is [`hardware/ArgusHub.FCStd`](hardware/ArgusHub.FCStd) (FreeCAD).
@@ -27,39 +28,45 @@ I2C uses `GPIO15` (SDA) and `GPIO16` (SCL). The enclosure model is [`hardware/Ar
 
 You need Home Assistant with a voice pipeline, and Docker or ESPHome 2026.11 or newer. Music Assistant is optional.
 
-1. Create your secrets file and fill it in. Git ignores it.
+1. Copy the secrets template and fill it in. Git ignores the copy.
+
    ```bash
    cp firmware/secrets.yaml.example firmware/secrets.yaml
    ```
-2. Edit [`firmware/user_config.yaml`](firmware/user_config.yaml): network addresses, room names and Home Assistant entities.
-3. Check the configuration.
+
+2. Edit [`firmware/user_config.yaml`](firmware/user_config.yaml). Set your network addresses, room names, Home Assistant entities and units.
+3. Check the configuration. This also runs the UI check.
+
    ```bash
    python3 tools/preflight_validation.py --offline
    ```
-4. Compile it.
+
+4. Compile the firmware.
+
    ```bash
    docker run --rm -v "$PWD":/config ghcr.io/esphome/esphome:stable compile /config/firmware/argus-7.yaml
    ```
-5. Flash the result, then add the device in Home Assistant.
-6. For the voice commands, copy what you need from [`integrations/`](integrations/) and change the example entity IDs to yours.
+
+5. Flash the firmware, then add the device in Home Assistant.
+6. For voice commands, copy what you need from [`integrations/`](integrations/). Change the example entity IDs and room names to yours.
 
 ## Layout
 
 | Folder | Contents |
 | :--- | :--- |
 | [`firmware/`](firmware/) | ESPHome configuration, components, wake word model, sounds |
-| [`UI/`](UI/) | LVGL dashboard, diagnostics page, fonts and design prototypes |
+| [`UI/`](UI/) | LVGL dashboard, diagnostics page, fonts and early design exports |
 | [`integrations/`](integrations/) | Example Home Assistant and Music Assistant configuration |
-| [`tools/`](tools/) | Validation, font and music-lookup scripts |
+| [`tools/`](tools/) | Validation, UI check, font and music lookup scripts |
 | [`hardware/`](hardware/) | Enclosure model |
 
 ## Authors
 
-- **Grisha Shapiro** ([@molequest](https://github.com/molequest)): firmware, voice and audio, integrations, diagnostics page
-- **Stani Saldana** ([@ProDevStani](https://github.com/ProDevStani)): dashboard design, UI prototypes, enclosure
+- [@molequest](https://github.com/molequest)
+- [@ProDevStani](https://github.com/ProDevStani)
 
 ## License
 
-Copyright (C) 2026 Grisha Shapiro and Stani Saldana.
+Copyright (C) 2026 the Argus-7 authors listed above.
 
 Argus-7 is licensed under the [GNU General Public License](LICENSE), version 3 or, at your option, any later version (`GPL-3.0-or-later`). It comes with no warranty. Bundled third-party files keep their own licenses, listed in [THIRD_PARTY.md](THIRD_PARTY.md).

@@ -1,72 +1,52 @@
-# Edge Integrations & Voice Pipeline
+# Integrations
 
-This directory contains the server-side configurations connecting Argus-7 to Home Assistant, Wyoming voice services, and Music Assistant.
+Example Home Assistant and Music Assistant configuration for Argus-7. Entity IDs, room names and speaker names are examples. Change them to match your Home Assistant.
 
----
+## How a voice command runs
 
-## Edge Architecture
+1. The panel hears the wake word and streams audio to Home Assistant over the ESPHome API.
+2. The Assist pipeline turns the audio into text with a speech-to-text service, for example Wyoming faster-whisper.
+3. Home Assistant matches the text against its built-in sentences and the custom sentences here. A match runs an `intent_script` or a built-in intent, with no LLM.
+4. Text that matches nothing goes to the conversation agent of the pipeline, if one is set.
+5. A text-to-speech service, for example Wyoming Kokoro or Piper, speaks the reply on the panel.
 
-```
-                      +-----------------------------+
-                      |   Argus-7 Embedded HMI      |
-                      |   (CrowPanel Advance 7.0")  |
-                      +--------------+--------------+
-                                     |
-                Native ESPHome API   |   TCP 6053
-                                     v
-                      +-----------------------------+
-                      |   Home Assistant Core       |
-                      |   (Host Networking :8123)   |
-                      +--------------+--------------+
-                                     |
-     +-------------------------------+-------------------------------+
-     |                               |                               |
-     v                               v                               v
-+------------------+        +------------------+        +------------------+
-| Wyoming Whisper  |        |  Wyoming Kokoro  |        | Music Assistant  |
-| STT Engine       |        |  TTS Synthesis   |        | Streaming Server |
-| (RTX 2080 Ti)    |        | (Piper fallback) |        | (Cavity/DSP)     |
-+------------------+        +------------------+        +------------------+
-```
+The panel reads each reply. If the reply looks like a failure ("sorry", "couldn't find", "unavailable"), it plays the error chime. The "Voice Response Mode" setting on the device has three options:
 
----
+- **Always Speak**: speak every reply.
+- **Smart**: play a chime for a done action, and speak answers and errors.
+- **Chimes Only**: never speak, only chime.
 
-## Directory Contents
+## Files
 
-Entity IDs, room names and speaker aliases are examples; change them to match your Home Assistant.
+| File | Contents |
+| :--- | :--- |
+| [`homeassistant/configuration.yaml`](homeassistant/configuration.yaml) | `intent_script` handlers and `shell_command` entries to merge into your configuration |
+| [`homeassistant/scripts.yaml`](homeassistant/scripts.yaml) | `play_music`, `play_music_worker`, `control_music` and `resolve_music_speaker` |
+| [`homeassistant/automations.yaml`](homeassistant/automations.yaml) | Refreshes the music catalog cache at startup and every 4 hours |
+| [`homeassistant/custom_sentences/en/`](homeassistant/custom_sentences/en/) | Sentence files, listed below |
+| [`homeassistant/scripts/sync_mass_dsp.py`](homeassistant/scripts/sync_mass_dsp.py) | Applies the speaker DSP in Music Assistant, or prints it with `inspect`. Saving needs a Music Assistant admin token |
+| [`musicassistant/mass_dsp_profiles.json`](musicassistant/mass_dsp_profiles.json) | DSP notes for the internal 3 W 8 ohm cavity speaker: 300 Hz high-pass and EQ |
 
-- **[`homeassistant/`](./homeassistant/)**:
-  - `configuration.yaml`: Example to merge into your own config. Native `intent_script:` definitions for deterministic intent matching (`PlayMusic`, `ShuffleMusic`, `ControlMusic`, `GetWeather`), including the 0-100% volume clamp and temperature unit conversion.
-  - `custom_sentences/en/music.yaml`: Sentence patterns and slots for playback, shuffle, track navigation (`next`, `previous`, `pause`, `play`), and volume.
-  - `custom_sentences/en/weather.yaml`: Sentence patterns for weather queries, outside temperature, and precipitation forecasts.
-  - `custom_sentences/en/help.yaml`: Sentence patterns for hub capabilities and command discovery.
-  - `custom_sentences/en/temperature_unit.yaml`: Sentence patterns for Fahrenheit/Celsius unit switching.
-  - `automations.yaml`: Example to merge into your own automations. The 4-hour catalog refresh.
-  - `scripts.yaml`: Media playback and control worker scripts (`play_music`, `play_music_worker`, `control_music`) with non-blocking error handling (`continue_on_error: true`).
-  - `scripts/sync_mass_dsp.py`: Applies the Music Assistant DSP for the internal 8Ω cavity speaker (300Hz HPF and cavity EQ), or prints it with `inspect`. Saving needs a Music Assistant token with admin rights.
-- **[`musicassistant/`](./musicassistant/)**:
-  - `mass_dsp_profiles.json`: DSP notes for the CQRobot 3W 8Ω internal cavity speaker (300Hz HPF).
+The music resolver script is in [`../tools/resolve_music_assistant.py`](../tools/resolve_music_assistant.py). Copy it to `/config/scripts/` in Home Assistant.
 
----
+## Sentences
 
-## Voice Pipeline Specifications
+| File | Intent | Examples |
+| :--- | :--- | :--- |
+| `light_multi_area.yaml` | `LightAreas` | "turn on the living room and kitchen lights", "dim the office, kitchen and dining room lights to 30 percent" |
+| `light_all.yaml` | `HassTurnOn`, `HassTurnOff` | "turn on all the lights", "whole house lights off" |
+| `music.yaml` | `PlayMusic`, `ShuffleMusic`, `ControlMusic`, `WhatsPlaying`, `TransferMusic` | "play OK Computer by Radiohead", "shuffle my music", "turn it up a bit", "set the volume to 40", "skip this one", "mute" |
+| `weather.yaml` | `GetWeather` | "what's the weather", "will it rain today" |
+| `temperature_unit.yaml` | `SetTemperatureUnit` | "switch to Celsius" |
+| `navigation.yaml` | `ArgusSwitchView` | "show the debug screen", "switch to the home screen" |
+| `help.yaml` | `HubCapabilities` and other help intents | "what can you do" |
 
-1. **Wyoming Whisper STT**:
-   - `large-v3-turbo` on an NVIDIA RTX 2080 Ti via CUDA (about 480 ms).
-   - Single-pass greedy decoding (`beam_size: 1`) to minimize latency.
-2. **Deterministic Intent Processing**:
-   - `custom_sentences/en/` matches commands locally in Home Assistant Core memory in ~25 ms, bypassing LLM processing for media and weather commands.
-3. **Audio Safeguards**:
-   - Volume is clamped to 0-100% in scripts and templates. The 300Hz high-pass keeps the cavity speaker out of its resonance.
-4. **Firmware Speech Handling**:
-   - `on_stt_end` normalizes common conversational preambles (`"please "`, `"can you "`).
-   - `on_tts_start` checks response content to ensure weather and sensor readings remain audible at standard volume.
+Home Assistant's built-in sentences handle one room or one device, for example "turn off the kitchen lights". `LightAreas` adds two or three rooms in one command, because the built-in sentences accept only one area.
 
----
+## Music
 
-## Navigation
-
-- [Project README](../README.md)
-- [Firmware Configuration (`firmware/`)](../firmware/)
-- [UI Architecture & Touch HMI (`UI/`)](../UI/)
-- [Diagnostic & Pre-Flight Tooling (`tools/`)](../tools/)
+- `play_music` picks the speaker and runs the resolver. The resolver turns the spoken name into an artist, album, playlist or track in Music Assistant. "Music" or "my music" shuffles the whole library.
+- `play_music_worker` then starts playback in the background.
+- When a voice command started the request, the worker waits up to 12 seconds for playback. If nothing plays, the satellite says "Sorry, *name* did not start playing."
+- `control_music` handles pause, resume, next, previous, volume and mute. It returns a status, so a missing player, an unsupported command or a volume that did not change gets a spoken reply.
+- Volume is limited to 0 to 100%.

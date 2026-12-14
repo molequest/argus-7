@@ -1,39 +1,58 @@
-# User Interface & Touch HMI
+# UI
 
-This directory contains the LVGL interface configurations for the Argus-7 terminal (CrowPanel Advance 7.0" capacitive touch display).
+This folder holds the LVGL pages, the code that connects them to sensors and Home Assistant, and the fonts.
 
----
+## Files
 
-## File Manifest
+| File | Contents |
+| :--- | :--- |
+| [`canvas.yaml`](canvas.yaml) | Home dashboard page (`canvas_1`) |
+| [`hud.yaml`](hud.yaml) | Diagnostics page (`page_hud`) with six cards: memory, radar, voice, environment, network and audio |
+| [`bridge.yaml`](bridge.yaml) | Scripts and handlers that move sensor and Home Assistant state into the widgets, and send touches back |
+| [`fonts.yaml`](fonts.yaml) | Font and glyph definitions |
+| [`prototypes/`](prototypes/) | Early LVGL Designer exports, kept for reference |
 
-| File | Type | Description |
-| :--- | :--- | :--- |
-| **[`canvas.yaml`](./canvas.yaml)** | LVGL Page | Primary Home Dashboard (`canvas_1`): clock, lighting controls, media card, and system controls. |
-| **[`hud.yaml`](./hud.yaml)** | LVGL Page | Telemetry HUD (`page_hud`): 6-card diagnostic layout showing environment, radar tracking, memory, and network stats. |
-| **[`bridge.yaml`](./bridge.yaml)** | Event Bridge | Logic synchronizing hardware sensors, RTC clock updates, and Home Assistant entities to the UI. |
-| **[`fonts.yaml`](./fonts.yaml)** | Typography | Font definitions for Inter, Comfortaa, Alfa Slab One, and CJK glyphsets. |
-| **[`prototypes/`](./prototypes/)** | Design Prototypes | Baseline LVGL Designer exports (`Iteration 1` to `Iteration 4`) preserved for reference. |
+## Pages
 
----
+The display is 800x480 in its native orientation. GT911 touch is read every 16 ms.
 
-## Display & Touch Specifications
+- **Home dashboard** (`canvas_1`) has four tabs:
+  - **HOME**: whole-house and half-house light switches, now playing with volume, a climate summary, and outdoor weather.
+  - **LIGHTS**: one tab for each of six rooms, with on/off, brightness, warmth and color.
+  - **CLIMATE**: the thermostat target, room temperature and humidity, and 4-hour trend charts.
+  - **SETTINGS**: temperature and time units, speaker and microphone mute, restart, screen off, Wi-Fi details and the diagnostics page.
+- A header bar shows the Wi-Fi signal, battery and time. A button in the lower right starts push-to-talk.
+- **Diagnostics** (`page_hud`) opens from SETTINGS > DEBUG, or by voice ("show the debug screen").
 
-- **Display**: 7.0" 800×480 RGB TFT LCD driven by an ST7262 parallel controller, in its native orientation (`lvgl: rotation: ${display_rotation}`, `0`) via the `mipi_rgb` PSRAM blitter.
-- **Touch Controller**: Goodix GT911 capacitive touch over I2C Bus A (`0x5D`), polled at 16ms; with no rotation, so the raw `gt911` `transform` axes stay unflipped.
-- **Dual-View Navigation**:
-  - `canvas_1` (Home Dashboard): Default view with quick controls, media card, and room environmental telemetry.
-  - `page_hud` (Telemetry HUD): 6-card diagnostic view showing live heap stats, radar target coordinates, Wi-Fi RSSI, and DSP profiles.
-  - Screen transitions switch between `canvas_1` and `page_hud` via navigation buttons without rebuilding UI trees.
-- **Performance Settings**:
-  - LVGL draw buffer at `buffer_size: 25%`.
-  - Containers use `scrollbar_mode: "OFF"` and `scroll_dir: NONE` with 10px padding to avoid extra redraw overhead.
-  - Marquee text scrolling activates only on the currently visible page to conserve bus bandwidth during media playback.
+Room names, entities and units come from substitutions in [`../firmware/user_config.yaml`](../firmware/user_config.yaml). Nothing in this folder holds a home value.
 
----
+## Fonts
 
-## Typography
+| Font | Use |
+| :--- | :--- |
+| Comfortaa 12 to 80 | Dashboard text and numbers |
+| Inter | Diagnostics page |
+| Alfa Slab One 25 | Header title only. It holds only the letters in "ARGUS HUB" |
+| Material Design Icons 30 | Mute, music, battery and Wi-Fi icons |
+| Noto Sans JP, SC and KR | Japanese, Chinese and Korean song titles and artists. Added to Comfortaa 13 and 17 and to Inter 13 |
 
-Fonts defined in `fonts.yaml`:
-- **`Alfa Slab One` (25 pt)**: Header text.
-- **`Comfortaa` (12, 13, 17, 20b, 25, 40, 47, 80 pt)**: Body text, tab labels, and telemetry values.
-- **Glyphs**: Pure ASCII labels throughout, with specific Unicode symbols loaded for media controls (`▸`) and status indicators.
+Most fonts use `ignore_missing_glyphs: true`. A character that the font does not hold draws as nothing, and the build gives no error. [`../tools/ui_check.py`](../tools/ui_check.py) finds these cases.
+
+## UI check
+
+Run the check after each UI change. The preflight tool and CI also run it.
+
+```bash
+python3 tools/ui_check.py
+```
+
+It checks that:
+
+- each widget fits inside its parent and the 800x480 screen
+- widget IDs are unique across both pages
+- each font that a widget uses is defined
+- static text, and text that lambdas write to labels, uses only characters that the font holds
+- user-facing text says Off or OFF, never Standby
+- code uses `lv_obj_set_hidden()` and not a flag call with `LV_OBJ_FLAG_HIDDEN`
+
+The check cannot see how text looks on the panel. Look at the panel after a layout change.

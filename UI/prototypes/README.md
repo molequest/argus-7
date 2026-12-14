@@ -1,11 +1,9 @@
-# UI Prototypes & Canvas Iterations
+# UI prototypes
 
-This directory preserves early UI layout iterations generated using the ESPHome LVGL Designer.
+These files are early dashboard layouts exported from the ESPHome LVGL Designer. The firmware does not use them.
 
-- **`Iteration 1`**: Initial multi-tab dashboard layout export.
-- **`Iteration 2`**: Refined 6-card grid layout with top status bar and media controls.
-- **`Iteration 3`** and **`Iteration 4`**: Later exports that the current dashboard is based on.
+- `Iteration 1`: first multi-tab layout.
+- `Iteration 2`: card grid with a status bar and media controls.
+- `Iteration 3` and `Iteration 4`: later exports. The current [`../canvas.yaml`](../canvas.yaml) started from `Iteration 4`.
 
-Designed by Stani Saldana.
-
-These files serve as baseline layout references for the modular production HMI configuration implemented in `../canvas.yaml`, `../hud.yaml`, and `../bridge.yaml`.
+The live UI is in [`../canvas.yaml`](../canvas.yaml), [`../hud.yaml`](../hud.yaml) and [`../bridge.yaml`](../bridge.yaml). Edit those files, not these exports.
