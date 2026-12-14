@@ -26,6 +26,9 @@ jobs:
       - name: validate esphome config
         run: esphome config firmware/argus-7.yaml
 
+      - name: check ui
+        run: python3 tools/ui_check.py
+
       - name: run mypy
         run: |
           python3 -m pip install mypy

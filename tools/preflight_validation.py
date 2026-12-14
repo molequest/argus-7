@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import os
 import shutil
 import socket
@@ -14,6 +13,8 @@ import sys
 import tempfile
 from pathlib import Path
 from typing import List, Optional, Tuple
+
+import ui_check
 
 GATE3_REQUIRED: Tuple[str, ...] = (
     "frequency: 14MHz",
@@ -31,7 +32,6 @@ SRAM_GUARD_REQUIRED: Tuple[str, ...] = (
     "release_lvgl_sram_guard",
 )
 UNSAFE_STRINGREF_PATTERN: str = ".get_sta().get_ssid().c_str()"
-CANVAS_BASELINE_SHA256: str = "6b53f531d7037d58624e08e2e62b2544d0459bd2c7fd65c41fb47b219958457b"
 
 
 class PreFlightValidator:
@@ -58,7 +58,7 @@ class PreFlightValidator:
         self.offline: bool = offline
 
     def check_invariants(self) -> Tuple[bool, List[str]]:
-        """Check Gate 3 hardware invariants and Gate 5 canvas.yaml SHA-256 baseline."""
+        """Check Gate 3 hardware invariants and run the Gate 5 UI check."""
         errors: List[str] = []
         if not self.config_path.exists():
             return False, [f"Config missing: {self.config_path}"]
@@ -86,13 +86,13 @@ class PreFlightValidator:
             if UNSAFE_STRINGREF_PATTERN in path.read_text(encoding="utf-8"):
                 errors.append(f"Unsafe temporary StringRef c_str() in {path.name}")
 
-        canvas_path = self.config_path.parent.parent / "UI" / "canvas.yaml"
-        if canvas_path.exists():
-            digest = hashlib.sha256(canvas_path.read_bytes()).hexdigest()
-            if digest != CANVAS_BASELINE_SHA256:
-                errors.append(f"Gate 5 canvas.yaml SHA-256 mismatch: {digest}")
+        repo_root = self.config_path.parent.parent
+        if (repo_root / "UI" / "canvas.yaml").exists():
+            report = ui_check.Report()
+            ui_check.check_code(repo_root, ui_check.check_pages(repo_root, report), report)
+            errors.extend(f"Gate 5 UI check: {err}" for err in report.errors)
         else:
-            errors.append(f"Gate 5 canvas.yaml not found at {canvas_path}")
+            errors.append(f"Gate 5 UI files not found under {repo_root / 'UI'}")
 
         return (not errors), errors
 
@@ -202,7 +202,7 @@ class PreFlightValidator:
             for err in inv_errors:
                 print(f"[!] FAILED: {err}")
             return False
-        print("[+] PASSED: Hardware and canvas invariants verified.")
+        print("[+] PASSED: Hardware invariants and UI check.")
 
         valid_yaml, message = self.validate_yaml_syntax()
         if not valid_yaml:

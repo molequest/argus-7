@@ -121,9 +121,6 @@ esphome:
             lv_obj_set_style_anim(id(lbl_media_status), &s_marquee_anim, LV_PART_MAIN);
             lv_obj_set_style_anim(id(lbl_aud_source), &s_marquee_anim, LV_PART_MAIN);
 
-            if (id(offButton) != nullptr) {
-              if (lv_obj_t *lbl = lv_obj_get_child(id(offButton), 0)) lv_label_set_text(lbl, "OFF");
-            }
             // Rewrite static -24h/-12h trend axis labels to 4h window without modifying canvas.yaml
             lv_obj_t *trend_parents[2] = {
               (id(tempMaxLabel) != nullptr) ? lv_obj_get_parent(id(tempMaxLabel)) : nullptr,

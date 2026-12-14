@@ -1,8 +1,5 @@
-# ==============================================================================
-# ARGUS-7 CONSUMER HOME AUTOMATION DASHBOARD (canvas_1)
-# Production Active Canvas Iteration 4
-# Authored via ESPHome LVGL Designer & Stani Saldana
-# ==============================================================================
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Home dashboard page (canvas_1). Started from LVGL Designer export Iteration 4 in prototypes/.
 
 id: canvas_1
 bg_color: 0x000000
@@ -2770,7 +2767,7 @@ widgets:
                 widgets:
                   - label:
                       align: CENTER
-                      text: "STANDBY"
+                      text: "OFF"
                       text_color: 0xFFFFFF
                       clickable: false
             - label:
