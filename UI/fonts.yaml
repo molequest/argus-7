@@ -143,10 +143,8 @@
   size: 47
   bpp: 4
   ignore_missing_glyphs: true
-  glyphs: ["0123456789°FC.-+ |oO"]
+  glyphs: ["0123456789°FC.-+ |"]
   extras:
-    - file: "gfonts://Noto+Sans+Batak"
-      glyphs: ["᯽"]
     - file: "gfonts://Noto+Sans+Math"
       glyphs: ["▸"]
 
@@ -167,6 +165,8 @@
     - "\U000F0581"  # Volume Off / Mute Speaker
     - "\U000F036D"  # Microphone Off / Mute Mic
     - "\U000F0501"  # Music Note
+    - "\U000F036C"  # Microphone (push-to-talk button)
+    - "\U000F06A5"  # Power Plug (USB power with no cell fitted)
     # Tiered Discharging Battery Glyphs (0% - 100%)
     - "\U000F0083"  # Battery Alert (< 10%)
     - "\U000F007A"  # Battery 10
@@ -190,7 +190,6 @@
     - "\U000F008A"  # Battery Charging 80
     - "\U000F008B"  # Battery Charging 90
     - "\U000F0085"  # Battery Charging 100
-    - "\U000F0084"  # Battery Charging (Generic)
     # Dynamic Wi-Fi Signal Strength Glyphs
     - "\U000F0928"  # Wifi Strength 4 (>= -55 dBm)
     - "\U000F0925"  # Wifi Strength 3 (-56 to -67 dBm)

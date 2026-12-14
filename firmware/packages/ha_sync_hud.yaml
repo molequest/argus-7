@@ -148,42 +148,42 @@ binary_sensor:
       - lambda: "argus::set_hud_ha_link_label(id(lbl_net_ha), x);"
 
   - platform: homeassistant
-    id: ha_light_mudroom
+    id: ha_light_room1
     entity_id: ${room_1_light}
     internal: true
     on_state:
       - script.execute: { id: sync_room_ui, room: 1, state: !lambda "return x;" }
 
   - platform: homeassistant
-    id: ha_light_entrance
+    id: ha_light_room2
     entity_id: ${room_2_light}
     internal: true
     on_state:
       - script.execute: { id: sync_room_ui, room: 2, state: !lambda "return x;" }
 
   - platform: homeassistant
-    id: ha_light_living_room
+    id: ha_light_room3
     entity_id: ${room_3_light}
     internal: true
     on_state:
       - script.execute: { id: sync_room_ui, room: 3, state: !lambda "return x;" }
 
   - platform: homeassistant
-    id: ha_light_dining_room
+    id: ha_light_room4
     entity_id: ${room_4_light}
     internal: true
     on_state:
       - script.execute: { id: sync_room_ui, room: 4, state: !lambda "return x;" }
 
   - platform: homeassistant
-    id: ha_light_kitchen
+    id: ha_light_room5
     entity_id: ${room_5_light}
     internal: true
     on_state:
       - script.execute: { id: sync_room_ui, room: 5, state: !lambda "return x;" }
 
   - platform: homeassistant
-    id: ha_light_office
+    id: ha_light_room6
     entity_id: ${room_6_light}
     internal: true
     on_state:
@@ -341,6 +341,28 @@ text_sensor:
     entity_id: ${weather_entity}
     internal: true
     on_value: *refresh_temp
+
+  # Thermostat mode (the entity state), what it is doing now, and its preset
+  - platform: homeassistant
+    id: ha_climate_mode
+    entity_id: ${climate_entity}
+    internal: true
+    on_value: &refresh_climate_status
+      - script.execute: script_refresh_climate_status
+
+  - platform: homeassistant
+    id: ha_climate_action
+    entity_id: ${climate_entity}
+    attribute: hvac_action
+    internal: true
+    on_value: *refresh_climate_status
+
+  - platform: homeassistant
+    id: ha_climate_preset
+    entity_id: ${climate_entity}
+    attribute: preset_mode
+    internal: true
+    on_value: *refresh_climate_status
 
 interval:
   # 500ms HUD diagnostics when HUD is active and not streaming audio

@@ -4,7 +4,6 @@ substitutions:
   device_name: argus-7
   friendly_name: "Argus-7"
   header_title: "ARGUS-7 // TERMINAL"
-  wifi_password_display: "[Protected]"
   <<: !include ../firmware/user_config.yaml
 
 esphome:
@@ -121,29 +120,6 @@ esphome:
             lv_obj_set_style_anim(id(lbl_media_status), &s_marquee_anim, LV_PART_MAIN);
             lv_obj_set_style_anim(id(lbl_aud_source), &s_marquee_anim, LV_PART_MAIN);
 
-            // Rewrite static -24h/-12h trend axis labels to 4h window without modifying canvas.yaml
-            lv_obj_t *trend_parents[2] = {
-              (id(tempMaxLabel) != nullptr) ? lv_obj_get_parent(id(tempMaxLabel)) : nullptr,
-              (id(humMaxLabel) != nullptr) ? lv_obj_get_parent(id(humMaxLabel)) : nullptr
-            };
-            for (int p = 0; p < 2; ++p) {
-              lv_obj_t *parent = trend_parents[p];
-              if (parent == nullptr || (p == 1 && parent == trend_parents[0])) continue;
-              const uint32_t cnt = lv_obj_get_child_cnt(parent);
-              for (uint32_t c = 0; c < cnt; ++c) {
-                lv_obj_t *child = lv_obj_get_child(parent, c);
-                if (child != nullptr && lv_obj_check_type(child, &lv_label_class)) {
-                  const char *txt = lv_label_get_text(child);
-                  if (txt != nullptr) {
-                    if (strcmp(txt, "-24h") == 0) lv_label_set_text(child, "-4h");
-                    else if (strcmp(txt, "-12h") == 0) lv_label_set_text(child, "-2h");
-                  }
-                }
-              }
-            }
-            if (id(songNameDisplayLabel) != nullptr) lv_label_set_long_mode(id(songNameDisplayLabel), LV_LABEL_LONG_MODE_DOTS);
-            if (id(artistDisplayLabel) != nullptr) lv_label_set_long_mode(id(artistDisplayLabel), LV_LABEL_LONG_MODE_DOTS);
-            if (id(wifiNameDisplayLabel) != nullptr) lv_label_set_long_mode(id(wifiNameDisplayLabel), LV_LABEL_LONG_MODE_DOTS);
             id(g_boot_completed) = true;
         - component.update: battery_voltage_raw
         - component.update: wifi_rssi
@@ -154,6 +130,7 @@ esphome:
             condition:
               api.connected:
         - script.execute: update_media_display
+        - script.execute: script_refresh_climate_status
         - script.execute: sync_all_lights_ui
         - script.execute: sync_lights_header
         - script.execute: script_refresh_temp_ui
@@ -283,6 +260,7 @@ api:
   on_client_connected:
     - delay: 500ms
     - script.execute: sync_all_lights_ui
+    - script.execute: script_refresh_climate_status
     - delay: 250ms
     - if:
         condition:
@@ -321,6 +299,7 @@ api:
               argus::set_label(id(lbl_va_status), "Voice: Disconnected", 0x4488AAU);
               argus::set_label(id(lbl_va_banner), "Voice: Disconnected (No HA)", 0xFF5555U);
           - script.execute: script_refresh_temp_ui
+          - script.execute: script_refresh_climate_status
           - script.execute: update_media_display
 
 ota:
@@ -529,6 +508,9 @@ globals:
   - { id: g_hum_fail_count, type: uint8_t, restore_value: no, initial_value: '0' }
   - { id: g_radar_online, type: bool, restore_value: no, initial_value: 'true' }
   - { id: g_target_temp_f, type: float, restore_value: yes, initial_value: '70.0' }
+  # Thermostat target set on the panel, in the display unit, and when the screen stops holding it
+  - { id: g_climate_pending_disp, type: int, restore_value: no, initial_value: '0' }
+  - { id: g_climate_pending_until_ms, type: uint32_t, restore_value: no, initial_value: '0' }
   - { id: g_radar_timeout_initialized, type: bool, restore_value: yes, initial_value: 'false' }
   - { id: g_battery_is_usb, type: bool, restore_value: no, initial_value: 'true' }
   - { id: g_battery_is_charging, type: bool, restore_value: no, initial_value: 'false' }

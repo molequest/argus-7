@@ -53,6 +53,11 @@ climate_temp_unit: "F"
 weather_wind_unit: "mph"
 weather_rain_unit: "in/h"
 climate_entity: "climate.home"
+# Thermostat buttons on the CLIMATE tab. The mode button switches between climate_on_mode and
+# "off". The ECO button switches between the two presets. Leave climate_eco_preset empty to hide it.
+climate_on_mode: "heat"
+climate_eco_preset: "eco"
+climate_normal_preset: "none"
 media_player_entity: "media_player.argus_7_media_player"
 
 # LD2450 Hardware mmWave Radar Bounding Dimensions (mm)
