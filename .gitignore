@@ -1,6 +1,4 @@
-# ==============================================================================
-# Argus-7 Git Ignore Rules
-# ==============================================================================
+# Argus-7 Git ignore rules
 
 # Credentials & Secrets (CRITICAL: Never commit real credentials)
 secrets.yaml
