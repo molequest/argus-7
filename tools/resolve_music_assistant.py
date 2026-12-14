@@ -21,7 +21,7 @@ import time
 import unicodedata
 import urllib.parse
 import urllib.request
-from typing import Any, Callable, Coroutine, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Coroutine, Dict, FrozenSet, List, Optional, Sequence, Set, Tuple
 
 _MusicAssistantClient: Any = None
 
@@ -40,12 +40,25 @@ NAVIDROME_AUTH_PATH: str = f"{CONTAINER_STORAGE_DIR}/navidrome_auth.json"
 CATALOG_WRITE_TIMEOUT_S: float = 30.0
 CATALOG_READ_TIMEOUT_S: float = 2.0
 
-STOP_WORDS: Tuple[str, ...] = (
-    "please", "can you", "could you", "would you", "hey", "tell me",
-    "play", "shuffle", "listen to", "put on",
-    "the playlist", "playlist", "the artist", "artist", "the album", "album",
-    "the song", "the track", "song", "track", "music by", "some music by", "some",
+# Command words removed from the start of a query only. Title words such as "Hey", "Please",
+# "Some", "Song", or "Album" stay, so "Hey Jude", "Song 2", and "The Album Leaf" still match.
+# Media type words are not removed: the Assist sentences pass them as media_type.
+LEADING_PHRASES: Tuple[str, ...] = (
+    "can you", "could you", "would you", "play", "shuffle", "listen to", "put on",
+    "some music by", "music by", "songs by",
 )
+TRAILING_PHRASES: Tuple[str, ...] = ("please",)
+
+# Requests for no particular music ("play music", "shuffle my music") shuffle the whole library
+GENERIC_LIBRARY_QUERIES: FrozenSet[str] = frozenset({
+    "music", "my music", "some music", "the music", "any music", "random music", "anything",
+    "something", "my library", "the library", "my songs", "some songs", "random songs",
+})
+LIBRARY_SHUFFLE_URI: str = "builtin://playlist/random_tracks"
+LIBRARY_SHUFFLE_NAME: str = "your library"
+
+# Equal scores prefer an artist, then a playlist, then an album ("Blur" is an artist and an album)
+_TYPE_PRIORITY: Dict[str, int] = {"artist": 0, "playlist": 1, "album": 2, "track": 3}
 
 PHONETIC_REPLACEMENTS: Tuple[Tuple[str, str], ...] = (
     (r"\b(clay\s*blade|blade\s*e|bladee|blady|bladey|bladi|blade\s*y)\b", "bladee"),
@@ -303,15 +316,16 @@ def normalize_query(raw_query: str) -> str:
         changed = False
         q = q.strip(" \t\r\n.,!?\"'")
         q_low = q.lower()
-        for sw in STOP_WORDS:
-            if q_low.startswith(sw + " "):
-                q = q[len(sw) + 1 :].strip()
+        for phrase in LEADING_PHRASES:
+            if q_low.startswith(phrase + " "):
+                q = q[len(phrase) + 1 :].strip()
                 changed = True
                 break
-            if q_low.endswith(" " + sw):
-                q = q[: -len(sw) - 1].strip()
-                changed = True
-                break
+    q_low = q.lower()
+    for phrase in TRAILING_PHRASES:
+        if q_low.endswith(" " + phrase):
+            q = q[: -len(phrase) - 1]
+            break
 
     return q.strip(" \t\r\n.,!?\"'")
 
@@ -570,7 +584,12 @@ def match_local_catalog(
         if mode == "shuffle" and media_type_hint != "album" and cand_type not in ("artist", "playlist"):
             continue
         score = scorer.score(cand["name"])
-        if score > best_score:
+        tie_wins = (
+            best_candidate is not None
+            and abs(score - best_score) < 1e-9
+            and _TYPE_PRIORITY.get(cand_type, 9) < _TYPE_PRIORITY.get(str(best_candidate["media_type"]), 9)
+        )
+        if score > best_score or tie_wins:
             best_score = score
             best_candidate = {
                 "name": cand["name"],
@@ -592,6 +611,25 @@ def match_local_catalog(
             return json_candidate
 
     return None
+
+
+def match_album_by_artist(title: str, artist: str, db_path: str, min_confidence: float = 0.85) -> Optional[Dict[str, Any]]:
+    """Return the local album whose name matches title and whose album artist matches artist."""
+    scorer = _QueryScorer(title)
+    artist_norm = normalize_for_matching(artist)
+    if not scorer.norm or not artist_norm:
+        return None
+    best: Optional[Dict[str, Any]] = None
+    best_score = 0.0
+    for cand in search_catalog_fts(db_path, title, media_type_hint="album", limit=35):
+        cand_artist = normalize_for_matching(str(cand.get("artist_name", "")))
+        if artist_norm != cand_artist and f" {artist_norm} " not in f" {cand_artist} ":
+            continue
+        score = scorer.score(cand["name"])
+        if score > best_score:
+            best_score = score
+            best = {**cand, "score": score}
+    return best if best_score >= min_confidence else None
 
 
 async def _paginate_library(
@@ -850,28 +888,59 @@ async def resolve_query(query: str, mode: str = "play", media_type: Optional[str
     if not cleaned_q:
         return _make_result("error", "Empty music query provided.")
 
-    db_path = get_effective_db_path()
-    track_by_artist = parse_track_by_artist(cleaned_q) if media_type in (None, "", "auto", "track", "song") else None
-    if track_by_artist is not None:
-        track_part, artist_part = track_by_artist
-        artist_cand = match_local_catalog(artist_part, db_path, mode="play", media_type_hint="artist", min_confidence=0.70)
-        if artist_cand is not None:
-            resolved_artist = str(artist_cand["name"])
-            full_title = f"{track_part} by {resolved_artist}"
-            _LOGGER.info("Resolved track-by-artist: '%s' -> track='%s', artist='%s'", query, track_part, resolved_artist)
-            return _make_result(
-                "success", f"Now playing {full_title}.",
-                resolved_name=full_title, media_type="track", media_id=track_part,
-                artist=resolved_artist, uri=track_part, mode=mode,
-            )
+    if media_type in (None, "", "auto", "playlist") and cleaned_q.lower() in GENERIC_LIBRARY_QUERIES:
+        _LOGGER.info("Generic request '%s' -> shuffle the whole library", query)
+        return _make_result(
+            "success", f"Now shuffling {LIBRARY_SHUFFLE_NAME}.",
+            resolved_name=LIBRARY_SHUFFLE_NAME, media_type="playlist", media_id=LIBRARY_SHUFFLE_URI,
+            uri=LIBRARY_SHUFFLE_URI, mode="shuffle",
+        )
 
-    if os.path.exists(db_path) and media_type not in ("track", "song"):
+    db_path = get_effective_db_path()
+    track_by_artist = (
+        parse_track_by_artist(cleaned_q) if media_type in (None, "", "auto", "track", "song", "album") else None
+    )
+    if track_by_artist is not None and os.path.exists(db_path):
+        title_part, artist_part = track_by_artist
+        # A name that contains "by" ("Stand by Me") wins when it matches as a whole
+        whole = (
+            match_local_catalog(cleaned_q, db_path, mode=mode, media_type_hint=media_type, min_confidence=0.95)
+            if media_type not in ("track", "song")
+            else None
+        )
+        if whole is not None:
+            return _candidate_result(whole, mode)
+        # A near-exact artist only: the scorer accepts substrings, so "Me" would match "Mez"
+        artist_cand = match_local_catalog(artist_part, db_path, mode="play", media_type_hint="artist", min_confidence=0.97)
+        if artist_cand is None:
+            track_by_artist = None
+        else:
+            resolved_artist = str(artist_cand["name"])
+            # "OK Computer by Radiohead" is an album. Check albums before a track is assumed.
+            if media_type not in ("track", "song"):
+                album = match_album_by_artist(title_part, resolved_artist, db_path)
+                if album is not None:
+                    _LOGGER.info("Resolved album-by-artist: '%s' -> %s", query, album["uri"])
+                    return _candidate_result(album, mode)
+            track_by_artist = (title_part, resolved_artist)
+    if media_type == "album":
+        track_by_artist = None
+
+    local_cand: Optional[Dict[str, Any]] = None
+    if os.path.exists(db_path) and media_type not in ("track", "song") and track_by_artist is None:
         candidate = match_local_catalog(cleaned_q, db_path, mode=mode, media_type_hint=media_type)
         if candidate is not None:
-            return _candidate_result(candidate, mode)
+            # The local catalog holds no tracks. A fuzzy match without a media type is kept, and
+            # the library search below can still find a better track ("Song 2").
+            exact = float(candidate.get("score", 0.0)) >= 0.95
+            if exact or mode == "shuffle" or media_type not in (None, "", "auto"):
+                return _candidate_result(candidate, mode)
+            local_cand = candidate
 
     client_cls = get_mass_client_cls()
     if client_cls is None:
+        if local_cand is not None:
+            return _candidate_result(local_cand, mode)
         return _make_result("error", "Music Assistant client library not available.")
 
     url, token = get_mass_auth()
@@ -885,6 +954,9 @@ async def resolve_query(query: str, mode: str = "play", media_type: Optional[str
                 full_title = f"{track_part} by {resolved_artist}"
                 resolved_track = await client.music.get_item_by_name(name=track_part, artist=resolved_artist, media_type="track")
                 target = str(resolved_track.uri) if (resolved_track and resolved_track.uri) else track_part
+                if target == track_part:
+                    # Music Assistant searches the name and artist again at playback; the worker reports a failure
+                    _LOGGER.warning("No track '%s' by '%s' found; passing the name to Music Assistant", track_part, resolved_artist)
                 return _make_result(
                     "success", f"Now playing {full_title}.",
                     resolved_name=full_title, media_type="track", media_id=target,
@@ -895,6 +967,10 @@ async def resolve_query(query: str, mode: str = "play", media_type: Optional[str
             found = await _search_with_snow_fallback(
                 client, cleaned_q, library_only=True, limit=10, mode=mode, media_type=media_type
             )
+            if local_cand is not None and (
+                found is None or float(found.get("score", 0.0)) <= float(local_cand.get("score", 0.0))
+            ):
+                return _candidate_result(local_cand, mode)
             if found is None:
                 _LOGGER.info("No library match for '%s'; querying external providers...", cleaned_q)
                 found = await _search_with_snow_fallback(
@@ -915,6 +991,8 @@ async def resolve_query(query: str, mode: str = "play", media_type: Optional[str
         return await asyncio.wait_for(_remote_resolve(), timeout=8.0)
     except asyncio.TimeoutError:
         _LOGGER.warning("Music Assistant remote search timed out after 8.0s for query '%s'.", query)
+        if local_cand is not None:
+            return _candidate_result(local_cand, mode)
         return _make_result("error", "Music Assistant search timed out.")
 
 

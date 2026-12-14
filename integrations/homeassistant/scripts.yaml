@@ -439,18 +439,45 @@ play_music_worker:
                 media_id: "{{ media_id | default(query) }}"
                 enqueue: "replace"
                 radio_mode: "{{ radio_mode | default(false) }}"
+        # The voice reply ("Now playing ...") was sent before playback. When nothing plays,
+        # say so on the satellite that heard the request, so a failure is not silent.
+        - if:
+            - condition: template
+              value_template: "{{ from_assist | default(false) }}"
+          then:
+            - wait_template: "{{ is_state(target_entity, 'playing') }}"
+              timeout: 12
+              continue_on_timeout: true
+            - variables:
+                fail_satellite: >-
+                  {{ {'media_player.argus_7_media_player': 'assist_satellite.living_room_argus_7_assist_satellite',
+                      'media_player.voice_pe': 'assist_satellite.voice_pe_assist_satellite'}.get(target_entity, '') }}
+            - if:
+                - condition: template
+                  value_template: "{{ not wait.completed and fail_satellite != '' and not is_state(target_entity, 'playing') }}"
+              then:
+                - action: assist_satellite.announce
+                  continue_on_error: true
+                  target:
+                    entity_id: "{{ fail_satellite }}"
+                  data:
+                    message: "Sorry, {{ resolved_name | default(query) }} did not start playing."
+                    preannounce: false
 
 control_music:
   alias: "Control Music"
-  description: "Pause, resume, skip, stop, or set volume for music playback across Argus, Nabu, Kitchen, or Everywhere"
+  description: "Pause, resume, skip, stop, mute, or set volume for music playback across Argus, Nabu, Kitchen, or Everywhere. Returns status, message, and targets."
+  # Queued, so a second command waits instead of being dropped as "already running"
+  mode: queued
+  max: 5
   fields:
     command:
-      description: "Action to perform: pause, play, next, previous, stop, volume_up, volume_down, or set_volume"
+      description: "Action to perform: pause, play, next, previous, stop, mute, unmute, volume_up, volume_down, or set_volume"
       example: "volume_up"
       required: true
       selector:
         select:
-          options: ["pause", "play", "next", "previous", "stop", "clear_queue", "volume_up", "volume_down", "set_volume"]
+          options: ["pause", "play", "next", "previous", "stop", "clear_queue", "mute", "unmute", "volume_up", "volume_down", "set_volume"]
     volume_level:
       description: "Volume percentage (0-100) when command is set_volume"
       example: 50
@@ -475,6 +502,9 @@ control_music:
     - variables:
         cmd: "{{ command | lower | trim }}"
         target_list: "{{ spk_res.targets }}"
+        want_volume: "{{ ([([volume_level | default(60) | float, 0] | max), 100] | min) / 100.0 }}"
+        # The set_volume branch sets this to false when a player keeps its old volume
+        vol_ok: true
     - if:
         - condition: template
           value_template: "{{ target_list | length > 0 }}"
@@ -583,3 +613,42 @@ control_music:
                       continue_on_error: true
                       data:
                         volume_level: "{{ [([volume_level | default(60) | float, 0] | max), 100] | min / 100.0 }}"
+                # The calls above hide errors, so check that each player reports the new volume
+                - wait_template: >-
+                    {% set ns = namespace(ok=true) %}
+                    {% for t in target_list if t != 'media_player.everywhere' %}
+                      {% if ((state_attr(t, 'volume_level') | float(-1)) - want_volume) | abs > 0.02 %}
+                        {% set ns.ok = false %}
+                      {% endif %}
+                    {% endfor %}
+                    {{ ns.ok }}
+                  timeout: 3
+                  continue_on_timeout: true
+                - variables:
+                    vol_ok: "{{ wait.completed }}"
+            - conditions:
+                - condition: template
+                  value_template: "{{ cmd in ['mute', 'unmute'] }}"
+              sequence:
+                - action: media_player.volume_mute
+                  target:
+                    entity_id: "{{ target_list | reject('eq', 'media_player.everywhere') | list }}"
+                  continue_on_error: true
+                  data:
+                    is_volume_muted: "{{ cmd == 'mute' }}"
+    - variables:
+        ctl_result: >-
+          {% set known = ['pause', 'play', 'resume', 'unpause', 'next', 'skip', 'previous', 'prev', 'back',
+                          'volume_up', 'up', 'volume_down', 'down', 'stop', 'clear_queue', 'set_volume',
+                          'volume', 'mute', 'unmute'] %}
+          {% if target_list | length == 0 %}
+            {{ {'status': 'no_target', 'message': "I couldn't find a music player for that.", 'targets': []} }}
+          {% elif cmd not in known %}
+            {{ {'status': 'unsupported', 'message': "I can't do that with the music.", 'targets': target_list} }}
+          {% elif not vol_ok %}
+            {{ {'status': 'failed', 'message': "The volume did not change.", 'targets': target_list} }}
+          {% else %}
+            {{ {'status': 'ok', 'message': '', 'targets': target_list} }}
+          {% endif %}
+    - stop: "Done"
+      response_variable: ctl_result
