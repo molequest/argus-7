@@ -110,12 +110,33 @@ intent_script:
           command: "{{ command }}"
           volume_level: >-
             {{ [([volume_level | default(60) | float, 0] | max), 100] | min | int }}
+          volume_step: "{{ volume_step | default(10) | int(10) }}"
           speaker: "{{ speaker | default('') }}"
       - variables:
           ctl_out: >-
             {{ ctl_res if (ctl_res is defined and ctl_res) else {'status': 'error', 'message': 'Sorry, the music control failed.'} }}
       - stop: "Done"
         response_variable: ctl_out
+
+  # Thermostat (custom_sentences/en/thermostat.yaml). The script does the work and returns the reply.
+  ThermostatControl:
+    speech:
+      text: >-
+        {% set r = action_response if (action_response is defined and action_response) else {} %}
+        {{ r.get('message') or 'Sorry, the thermostat did not respond.' }}
+    action:
+      - action: script.thermostat_control
+        continue_on_error: true
+        response_variable: thermo_res
+        data:
+          command: "{{ command }}"
+          temperature: "{{ temperature | default(0) }}"
+          delta: "{{ delta | default(0) }}"
+      - variables:
+          thermo_out: >-
+            {{ thermo_res if (thermo_res is defined and thermo_res) else {'status': 'error', 'message': 'Sorry, the thermostat did not respond.'} }}
+      - stop: "Done"
+        response_variable: thermo_out
 
   # Two- and three-room lights (custom_sentences/en/light_multi_area.yaml). Room slots hold light entity IDs.
   LightAreas:

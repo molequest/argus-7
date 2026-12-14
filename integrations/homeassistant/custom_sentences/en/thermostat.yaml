@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+language: "en"
+# Thermostat voice control. The built-in climate intents need an area or a name, and
+# "set the thermostat to 68" matched a position intent that failed (2026-12-14).
+# Handler: intent_script ThermostatControl, which calls script.thermostat_control.
+# "What's the temperature" stays with the built-in HassClimateGetTemperature.
+intents:
+  ThermostatControl:
+    data:
+      - sentences:
+          - "set [the] <thermostat> [temperature] to {thermostat_temp:temperature} [degrees]"
+          - "set [the] temperature to {thermostat_temp:temperature} [degrees]"
+          - "(change|turn|put) [the] <thermostat> [temperature] to {thermostat_temp:temperature} [degrees]"
+          - "(change|turn) [the] temperature to {thermostat_temp:temperature} [degrees]"
+          - "make it {thermostat_temp:temperature} degrees [in here]"
+          - "<thermostat> to {thermostat_temp:temperature} [degrees]"
+        slots:
+          command: "set"
+      - sentences:
+          - "turn up [the] <heat_word> [by {thermostat_delta:delta} degree[s]]"
+          - "turn [the] <heat_word> up [by {thermostat_delta:delta} degree[s]]"
+          - "(raise|increase|bump up) [the] <heat_word> [by {thermostat_delta:delta} degree[s]]"
+          - "make it warmer [in here]"
+          - "warm it up [in here]"
+          - "(i'm|i am|it's|it is) (cold|freezing) [in here]"
+        slots:
+          command: "up"
+      - sentences:
+          - "turn down [the] <heat_word> [by {thermostat_delta:delta} degree[s]]"
+          - "turn [the] <heat_word> down [by {thermostat_delta:delta} degree[s]]"
+          - "(lower|decrease|reduce) [the] <heat_word> [by {thermostat_delta:delta} degree[s]]"
+          - "make it (cooler|colder) [in here]"
+          - "cool it down [in here]"
+          - "(i'm|i am|it's|it is) (hot|too warm|too hot) [in here]"
+        slots:
+          command: "down"
+      - sentences:
+          - "turn on [the] <heater_word>"
+          - "turn [the] <heater_word> on"
+        slots:
+          command: "on"
+      - sentences:
+          - "turn off [the] <heater_word>"
+          - "turn [the] <heater_word> off"
+        slots:
+          command: "off"
+      - sentences:
+          - "(turn on|enable|start|use) eco [mode]"
+          - "turn eco [mode] on"
+          - "(set|switch|put) [the] <thermostat> (to|in|into|on) eco [mode]"
+        slots:
+          command: "eco_on"
+      - sentences:
+          - "(turn off|disable|stop|leave|exit) eco [mode]"
+          - "turn eco [mode] off"
+        slots:
+          command: "eco_off"
+      - sentences:
+          - "<what_is> [the] <thermostat> set to"
+          - "what temperature is [the] <thermostat> set to"
+          - "<what_is> [the] <thermostat> (at|on|doing)"
+          - "is [the] (heat|heating|heater|furnace) on"
+          - "[the] (thermostat|heating) status"
+        slots:
+          command: "status"
+
+expansion_rules:
+  thermostat: "(thermostat|heat|heating|heater|furnace)"
+  heat_word: "(heat|heating|thermostat|temperature|furnace)"
+  heater_word: "(heat|heating|heater|thermostat|furnace)"
+  what_is: "(what is|what's|whats)"
+
+lists:
+  thermostat_temp:
+    range:
+      from: 10
+      to: 95
+  thermostat_delta:
+    range:
+      from: 1
+      to: 10
