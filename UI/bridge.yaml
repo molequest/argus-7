@@ -254,7 +254,7 @@ script:
                                     lv_label_set_text(id(songNameDisplayLabel), conn ? "No Media Player" : "Player Offline");
                                   }
                                   if (id(artistDisplayLabel) != nullptr) {
-                                    lv_label_set_text(id(artistDisplayLabel), conn ? "Music Assistant Unavail." : "Reconnect Wi-Fi / VPN");
+                                    lv_label_set_text(id(artistDisplayLabel), conn ? "Music Assistant Unavail." : "Reconnect Wi-Fi");
                                   }
 
   - id: update_battery_ui
@@ -363,7 +363,7 @@ script:
 
           float target_f = id(g_target_temp_f);
           if (id(ha_climate_target_temp).has_state() && !std::isnan(id(ha_climate_target_temp).state)) {
-            target_f = id(ha_climate_target_temp).state;
+            target_f = argus::to_fahrenheit(id(ha_climate_target_temp).state, "${climate_temp_unit}");
             id(g_target_temp_f) = target_f;
           }
           const float disp_target = is_f ? target_f : ((target_f - 32.0f) / 1.8f);
@@ -385,8 +385,8 @@ script:
             const float tc = id(room_temp).state;
             disp_act = is_f ? ((tc * 1.8f) + 32.0f) : tc;
           } else if (id(ha_climate_current_temp).has_state() && !std::isnan(id(ha_climate_current_temp).state)) {
-            const float cf = id(ha_climate_current_temp).state;
-            disp_act = is_f ? cf : ((cf - 32.0f) / 1.8f);
+            const float cur = id(ha_climate_current_temp).state;
+            disp_act = is_f ? argus::to_fahrenheit(cur, "${climate_temp_unit}") : argus::to_celsius(cur, "${climate_temp_unit}");
           }
 
           if (!std::isnan(disp_act)) {
@@ -453,7 +453,7 @@ script:
 
           float outdoor_c = NAN;
           if (id(ha_outdoor_temp).has_state() && !std::isnan(id(ha_outdoor_temp).state)) {
-            outdoor_c = id(ha_outdoor_temp).state;
+            outdoor_c = argus::to_celsius(id(ha_outdoor_temp).state, "${weather_temp_unit}");
             const float disp_out = is_f ? ((outdoor_c * 1.8f) + 32.0f) : outdoor_c;
             argus::set_text_cached(id(weatherTempLabel), s_last_w_temp, str_sprintf("%.0f°", disp_out));
             argus::set_text_cached(id(lbl_weather), s_last_hud_w,
@@ -470,9 +470,8 @@ script:
             std::string banner = cond_upper;
             if (id(ha_outdoor_apparent_temp).has_state() && !std::isnan(id(ha_outdoor_apparent_temp).state)) {
               const float af = id(ha_outdoor_apparent_temp).state;
-              banner = str_sprintf("%s  •  FEELS LIKE %.0f°", cond_upper.c_str(), is_f ? af : ((af - 32.0f) / 1.8f));
-            } else if (!std::isnan(outdoor_c)) {
-              banner = str_sprintf("%s  •  FEELS LIKE %.0f°", cond_upper.c_str(), is_f ? ((outdoor_c * 1.8f) + 32.0f) : outdoor_c);
+              banner = str_sprintf("%s  •  FEELS LIKE %.0f°", cond_upper.c_str(),
+                                   is_f ? argus::to_fahrenheit(af, "${weather_temp_unit}") : argus::to_celsius(af, "${weather_temp_unit}"));
             }
             argus::set_text_cached(id(weatherConditionLabel), s_last_w_cond, banner);
           } else {
@@ -480,27 +479,20 @@ script:
           }
 
           auto has_val = [](esphome::sensor::Sensor *s) { return s->has_state() && !std::isnan(s->state); };
-          std::string hum_str = "Humidity: --%";
-          if (has_val(id(ha_outdoor_humidity))) hum_str = str_sprintf("Humidity: %.0f%%", id(ha_outdoor_humidity).state);
-          else if (has_val(id(room_hum))) hum_str = str_sprintf("Humidity: %.0f%%", id(room_hum).state);
-          argus::set_text_cached(id(weatherHumidityLabel), s_last_w_hum, hum_str);
+          // The outdoor card shows outdoor values only, and "--" when Home Assistant has none
+          argus::set_text_cached(id(weatherHumidityLabel), s_last_w_hum,
+              has_val(id(ha_outdoor_humidity)) ? str_sprintf("Humidity: %.0f%%", id(ha_outdoor_humidity).state) : std::string("Humidity: --%"));
 
-          std::string prec_str = "Precip: 0%";
-          if (has_val(id(ha_outdoor_rain)) && id(ha_outdoor_rain).state > 0.0f) {
-            prec_str = str_sprintf("Precip: %.2f in", id(ha_outdoor_rain).state);
-          }
-          argus::set_text_cached(id(weatherPrecipLabel), s_last_w_prec, prec_str);
+          argus::set_text_cached(id(weatherPrecipLabel), s_last_w_prec,
+              has_val(id(ha_outdoor_rain)) ? str_sprintf("Rain: %.2f ${weather_rain_unit}", id(ha_outdoor_rain).state) : std::string("Rain: --"));
 
           argus::set_text_cached(id(weatherWindLabel), s_last_w_wind,
-              has_val(id(ha_outdoor_wind)) ? str_sprintf("Wind: %.0f mph", id(ha_outdoor_wind).state) : std::string("Wind: -- mph"));
+              has_val(id(ha_outdoor_wind)) ? str_sprintf("Wind: %.0f ${weather_wind_unit}", id(ha_outdoor_wind).state) : std::string("Wind: --"));
 
           std::string dew_str = "Dew: --°";
           if (has_val(id(ha_outdoor_dew_point))) {
-            const float df = id(ha_outdoor_dew_point).state;
-            dew_str = str_sprintf("Dew: %.0f°", is_f ? df : ((df - 32.0f) / 1.8f));
-          } else if (has_val(id(room_dew_point))) {
-            const float dc = id(room_dew_point).state;
-            dew_str = str_sprintf("Dew: %.0f°", is_f ? ((dc * 1.8f) + 32.0f) : dc);
+            const float dv = id(ha_outdoor_dew_point).state;
+            dew_str = str_sprintf("Dew: %.0f°", is_f ? argus::to_fahrenheit(dv, "${weather_temp_unit}") : argus::to_celsius(dv, "${weather_temp_unit}"));
           }
           argus::set_text_cached(id(weatherDewLabel), s_last_w_dew, dew_str);
 
@@ -668,6 +660,9 @@ script:
                       "${room_4_light}", "${room_5_light}", "${room_6_light}"
                     };
                     return (room >= 1 && room <= 6) ? std::string(kRooms[room - 1]) : std::string("");
+                data_template:
+                  # A plain data value arrives as the string "[255, 230, 0]", which light.turn_on
+                  # rejects. Home Assistant parses a data_template result into a list.
                   rgb_color: !lambda |-
                     static constexpr const char *kRgb[7] = {
                       "[255, 230, 0]", "[255, 30, 30]", "[255, 105, 180]",

@@ -144,6 +144,18 @@ static inline void reset_album_art_ui(lv_obj_t *img, lv_obj_t *default_icon, lv_
   }
 }
 
+// Temperature unit conversion for values from Home Assistant. The unit is a substitution
+// such as "C", "F", or "°F": any text with an F means Fahrenheit.
+static inline bool unit_is_fahrenheit(const char *unit) { return unit != nullptr && std::strchr(unit, 'F') != nullptr; }
+
+static inline float to_fahrenheit(float value, const char *unit) {
+  return unit_is_fahrenheit(unit) ? value : (value * 1.8f) + 32.0f;
+}
+
+static inline float to_celsius(float value, const char *unit) {
+  return unit_is_fahrenheit(unit) ? (value - 32.0f) / 1.8f : value;
+}
+
 // Below this smoothed lux the auto backlight sits at its floor, and the HUD shows [Night]
 static constexpr float kNightLux = 1.5f;
 

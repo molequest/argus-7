@@ -26,6 +26,8 @@ front_half_light: "light.front_half_lights"
 back_half_light: "light.back_half_lights"
 
 # Environmental, Climate & Media Entity IDs
+# The weather card shows "--" for a value whose entity does not exist. It never shows
+# indoor readings in its place.
 weather_entity: "weather.home"
 weather_humidity_entity: "sensor.openweathermap_humidity"
 weather_apparent_temp_entity: "sensor.openweathermap_apparent_temperature"
@@ -34,6 +36,22 @@ weather_rain_entity: "sensor.openweathermap_rain_intensity"
 weather_wind_entity: "sensor.openweathermap_wind_speed"
 weather_uv_entity: "sensor.openweathermap_uv_index"
 weather_cloud_entity: "sensor.openweathermap_cloud_coverage"
+# Leave an attribute empty to read the entity's state. To read a value from the weather
+# entity itself, set the entity above to the weather entity and the attribute to its name,
+# for example weather_wind_entity: "weather.home" and weather_wind_attribute: "wind_speed".
+weather_humidity_attribute: ""
+weather_apparent_temp_attribute: ""
+weather_dew_point_attribute: ""
+weather_wind_attribute: ""
+weather_uv_attribute: ""
+weather_cloud_attribute: ""
+# Units as Home Assistant reports them. The outdoor unit applies to the outdoor, feels-like,
+# and dew point temperatures (see the weather entity's temperature_unit attribute). The
+# climate unit is the Home Assistant unit system. Use "C" or "F".
+weather_temp_unit: "C"
+climate_temp_unit: "F"
+weather_wind_unit: "mph"
+weather_rain_unit: "in/h"
 climate_entity: "climate.home"
 media_player_entity: "media_player.argus_7_media_player"
 

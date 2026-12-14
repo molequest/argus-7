@@ -58,6 +58,7 @@ sensor:
   - platform: homeassistant
     id: ha_outdoor_humidity
     entity_id: ${weather_humidity_entity}
+    attribute: "${weather_humidity_attribute}"
     internal: true
     accuracy_decimals: 0
     on_value: *refresh_temp
@@ -65,6 +66,7 @@ sensor:
   - platform: homeassistant
     id: ha_outdoor_apparent_temp
     entity_id: ${weather_apparent_temp_entity}
+    attribute: "${weather_apparent_temp_attribute}"
     internal: true
     accuracy_decimals: 1
     on_value: *refresh_temp
@@ -72,6 +74,7 @@ sensor:
   - platform: homeassistant
     id: ha_outdoor_dew_point
     entity_id: ${weather_dew_point_entity}
+    attribute: "${weather_dew_point_attribute}"
     internal: true
     accuracy_decimals: 1
     on_value: *refresh_temp
@@ -86,6 +89,7 @@ sensor:
   - platform: homeassistant
     id: ha_outdoor_wind
     entity_id: ${weather_wind_entity}
+    attribute: "${weather_wind_attribute}"
     internal: true
     accuracy_decimals: 1
     on_value: *refresh_temp
@@ -93,6 +97,7 @@ sensor:
   - platform: homeassistant
     id: ha_weather_uv
     entity_id: ${weather_uv_entity}
+    attribute: "${weather_uv_attribute}"
     internal: true
     accuracy_decimals: 0
     on_value: *refresh_temp
@@ -100,6 +105,7 @@ sensor:
   - platform: homeassistant
     id: ha_weather_clouds
     entity_id: ${weather_cloud_entity}
+    attribute: "${weather_cloud_attribute}"
     internal: true
     accuracy_decimals: 0
     on_value: *refresh_temp
@@ -122,7 +128,7 @@ sensor:
     internal: true
     accuracy_decimals: 1
     on_value:
-      - lambda: "if (!std::isnan(x)) id(g_target_temp_f) = x;"
+      - lambda: "if (!std::isnan(x)) id(g_target_temp_f) = argus::to_fahrenheit(x, \"${climate_temp_unit}\");"
       - script.execute: script_refresh_temp_ui
 
   - platform: homeassistant
