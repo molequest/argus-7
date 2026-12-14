@@ -511,6 +511,8 @@ globals:
   # Thermostat target set on the panel, in the display unit, and when the screen stops holding it
   - { id: g_climate_pending_disp, type: int, restore_value: no, initial_value: '0' }
   - { id: g_climate_pending_until_ms, type: uint32_t, restore_value: no, initial_value: '0' }
+  # Thermostat mode picked on the panel and not yet reported back ("on" means climate.turn_on)
+  - { id: g_climate_mode_pending, type: std::string, restore_value: no }
   - { id: g_radar_timeout_initialized, type: bool, restore_value: yes, initial_value: 'false' }
   - { id: g_battery_is_usb, type: bool, restore_value: no, initial_value: 'true' }
   - { id: g_battery_is_charging, type: bool, restore_value: no, initial_value: 'false' }
@@ -520,6 +522,11 @@ globals:
   - { id: g_media_display_dirty, type: bool, restore_value: no, initial_value: 'false' }
   - { id: g_pending_room_bri, type: "int[6]", restore_value: no, initial_value: '{-1, -1, -1, -1, -1, -1}' }
   - { id: g_pending_room_warmth, type: "int[6]", restore_value: no, initial_value: '{-1, -1, -1, -1, -1, -1}' }
+  # Room brightness from Home Assistant in percent (-1 = unknown), the last warmth sent for each
+  # room, and the room that the warmth and color panel controls
+  - { id: g_room_bri_pct, type: "int[6]", restore_value: no, initial_value: '{-1, -1, -1, -1, -1, -1}' }
+  - { id: g_room_warmth_val, type: "int[6]", restore_value: no, initial_value: '{50, 50, 50, 50, 50, 50}' }
+  - { id: g_light_detail_room, type: int, restore_value: no, initial_value: '1' }
   - { id: g_time_is_24hr, type: bool, restore_value: yes, initial_value: 'false' }
 
 packages:

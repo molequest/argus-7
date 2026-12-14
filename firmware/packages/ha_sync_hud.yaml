@@ -2,6 +2,55 @@
 # Home Assistant telemetry observers, network watchdogs, and HUD diagnostics
 
 sensor:
+  # Room brightness (0 to 255) for the LIGHTS tiles. "None" while a room is off arrives as NaN.
+  - platform: homeassistant
+    id: ha_light_room1_bri
+    entity_id: ${room_1_light}
+    attribute: brightness
+    internal: true
+    on_value:
+      - script.execute: { id: sync_room_brightness, room: 1, bri: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_room2_bri
+    entity_id: ${room_2_light}
+    attribute: brightness
+    internal: true
+    on_value:
+      - script.execute: { id: sync_room_brightness, room: 2, bri: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_room3_bri
+    entity_id: ${room_3_light}
+    attribute: brightness
+    internal: true
+    on_value:
+      - script.execute: { id: sync_room_brightness, room: 3, bri: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_room4_bri
+    entity_id: ${room_4_light}
+    attribute: brightness
+    internal: true
+    on_value:
+      - script.execute: { id: sync_room_brightness, room: 4, bri: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_room5_bri
+    entity_id: ${room_5_light}
+    attribute: brightness
+    internal: true
+    on_value:
+      - script.execute: { id: sync_room_brightness, room: 5, bri: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_room6_bri
+    entity_id: ${room_6_light}
+    attribute: brightness
+    internal: true
+    on_value:
+      - script.execute: { id: sync_room_brightness, room: 6, bri: !lambda "return x;" }
+
   - platform: internal_temperature
     name: "Processor Temperature"
     id: esp32_die_temp
@@ -92,6 +141,15 @@ sensor:
     attribute: "${weather_wind_attribute}"
     internal: true
     accuracy_decimals: 1
+    on_value: *refresh_temp
+
+  # Wind direction in degrees, a standard weather entity attribute
+  - platform: homeassistant
+    id: ha_outdoor_wind_bearing
+    entity_id: ${weather_entity}
+    attribute: wind_bearing
+    internal: true
+    accuracy_decimals: 0
     on_value: *refresh_temp
 
   - platform: homeassistant
@@ -361,6 +419,21 @@ text_sensor:
     id: ha_climate_preset
     entity_id: ${climate_entity}
     attribute: preset_mode
+    internal: true
+    on_value: *refresh_climate_status
+
+  # The thermostat's own lists, for the mode and ECO buttons, for example "['heat', 'off']"
+  - platform: homeassistant
+    id: ha_climate_hvac_modes
+    entity_id: ${climate_entity}
+    attribute: hvac_modes
+    internal: true
+    on_value: *refresh_climate_status
+
+  - platform: homeassistant
+    id: ha_climate_preset_modes
+    entity_id: ${climate_entity}
+    attribute: preset_modes
     internal: true
     on_value: *refresh_climate_status
 

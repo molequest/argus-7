@@ -11,6 +11,7 @@
 #include <esp_heap_caps.h>
 #include <esp_system.h>
 #include <string>
+#include <vector>
 
 namespace argus {
 
@@ -93,6 +94,60 @@ static inline void set_text_cached(lv_obj_t *obj, std::string &cache, const std:
     cache = val;
     lv_label_set_text(obj, val.c_str());
   }
+}
+
+// Home Assistant sends a list attribute as Python text, for example "['heat', 'off']" or
+// "[<HVACMode.HEAT: 'heat'>, <HVACMode.OFF: 'off'>]". Return the quoted words in order.
+static inline std::vector<std::string> parse_ha_list(const std::string &text) {
+  std::vector<std::string> out;
+  size_t pos = 0;
+  while ((pos = text.find('\'', pos)) != std::string::npos) {
+    const size_t end = text.find('\'', pos + 1);
+    if (end == std::string::npos) break;
+    out.push_back(text.substr(pos + 1, end - pos - 1));
+    pos = end + 1;
+  }
+  return out;
+}
+
+// The thermostat's eco preset and the preset that leaves it, read from its preset list.
+// Both are empty when the thermostat has no eco preset.
+static inline void eco_presets(const std::string &list, std::string &eco, std::string &normal) {
+  eco.clear();
+  normal.clear();
+  const std::vector<std::string> presets = parse_ha_list(list);
+  for (const std::string &p : presets) {
+    if (p == "eco") eco = p;
+  }
+  if (eco.empty()) return;
+  for (const std::string &p : presets) {
+    if (p == "none") {
+      normal = p;
+      return;
+    }
+  }
+  for (const std::string &p : presets) {
+    if (p != eco) {
+      normal = p;
+      return;
+    }
+  }
+}
+
+// Room tile state: "OFF", or the brightness in percent while on ("ON" when the brightness is unknown)
+static inline void set_room_state(lv_obj_t *lbl, bool on, int pct) {
+  if (lbl == nullptr) return;
+  if (!on) {
+    set_label(lbl, "OFF", 0x656772U);
+    return;
+  }
+  char buf[16];
+  if (pct > 0) {
+    snprintf(buf, sizeof(buf), "%d%%", std::min(pct, 100));
+  } else {
+    snprintf(buf, sizeof(buf), "ON");
+  }
+  set_label(lbl, buf, 0x00E5FFU);
 }
 
 // Sets the text only when the label shows something else. Comparing with the label itself, not a

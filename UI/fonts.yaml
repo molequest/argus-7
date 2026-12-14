@@ -167,6 +167,7 @@
     - "\U000F0501"  # Music Note
     - "\U000F036C"  # Microphone (push-to-talk button)
     - "\U000F06A5"  # Power Plug (USB power with no cell fitted)
+    - "\U000F03D8"  # Palette (room color button on the LIGHTS tiles)
     # Tiered Discharging Battery Glyphs (0% - 100%)
     - "\U000F0083"  # Battery Alert (< 10%)
     - "\U000F007A"  # Battery 10
@@ -196,3 +197,25 @@
     - "\U000F0922"  # Wifi Strength 2 (-68 to -79 dBm)
     - "\U000F091F"  # Wifi Strength 1 (<= -80 dBm)
     - "\U000F092B"  # Wifi Strength Alert Outline (Disconnected)
+
+# Weather condition icons for the HOME weather card, one for each Home Assistant condition
+- file: "../firmware/fonts/materialdesignicons-webfont.ttf"
+  id: mdi_weather_48
+  size: 48
+  bpp: 4
+  glyphs:
+    - "\U000F0599"  # sunny
+    - "\U000F0594"  # clear-night
+    - "\U000F0595"  # partlycloudy
+    - "\U000F0590"  # cloudy
+    - "\U000F0591"  # fog
+    - "\U000F0592"  # hail
+    - "\U000F0593"  # lightning
+    - "\U000F067E"  # lightning-rainy
+    - "\U000F0596"  # pouring
+    - "\U000F0597"  # rainy
+    - "\U000F0598"  # snowy
+    - "\U000F067F"  # snowy-rainy
+    - "\U000F059D"  # windy
+    - "\U000F059E"  # windy-variant
+    - "\U000F05D6"  # exceptional or unknown
