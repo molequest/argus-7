@@ -1,86 +1,86 @@
-# Helper Scripts & Utilities
+# Tools
 
-This directory provides Python helper tools, acoustic calculations, font generation, and voice query resolution for Argus-7.
+Python scripts for checks, modeling, fonts and music lookup. All of them pass `mypy --strict`. Run the commands below from the repository root.
 
-All scripts in this directory are fully typed and pass `mypy --strict`.
+| Script | Use |
+| :--- | :--- |
+| [`preflight_validation.py`](preflight_validation.py) | Checks the firmware and UI before a build or flash |
+| [`ui_check.py`](ui_check.py) | Checks the LVGL pages: layout, IDs, fonts, glyphs and wording |
+| [`resolve_music_assistant.py`](resolve_music_assistant.py) | Turns a spoken music request into a Music Assistant item. Runs in Home Assistant |
+| [`acoustic_frequency_calc.py`](acoustic_frequency_calc.py) | Models amplifier power, the high-pass cutoff and a volume ceiling for the speaker |
+| [`generate_font_glyphsets.py`](generate_font_glyphsets.py) | Builds the CJK glyph lists in `firmware/fonts/` |
 
----
+## preflight_validation.py
 
-## Tool Summary
+The script runs these checks in order and stops at the first failure:
 
-| Tool | Purpose | Usage Context |
-| :--- | :--- | :---: |
-| **[`preflight_validation.py`](./preflight_validation.py)** | Pre-flash YAML syntax validation and network port checks. | CLI / CI |
-| **[`acoustic_frequency_calc.py`](./acoustic_frequency_calc.py)** | Amplifier rail limits, transducer air stiffness, and resonance modeling. | Modeling |
-| **[`resolve_music_assistant.py`](./resolve_music_assistant.py)** | Phonetic matching, SQLite FTS5 caching, and Music Assistant playback. | Home Assistant Core |
-| **[`generate_font_glyphsets.py`](./generate_font_glyphsets.py)** | Font glyphset harvesting, deduplication against base sets, and YAML export. | Development |
+1. Required display, memory and Wi-Fi settings are present, and settings that break the display are absent.
+2. The LVGL SRAM guard calls are present, and no lambda keeps a pointer to a temporary Wi-Fi SSID string.
+3. The UI check passes (`ui_check.py`).
+4. `esphome config` accepts the configuration. The script uses a local ESPHome, or a temporary Docker container.
+5. Without `--offline`: the device answers a ping, and its OTA port `3232` is open.
 
----
-
-### 1. Configuration Validation (`preflight_validation.py`)
-
-Checks YAML syntax, pin assignments, and substitution macros using `esphome config` (installed locally, or in a temporary Docker container), and verifies network ports over TCP.
-
-**Usage**:
 ```bash
-# Offline syntax check:
-python3 preflight_validation.py --config ../firmware/argus-7.yaml --offline
-
-# Syntax check with target device port ping:
-python3 preflight_validation.py --config ../firmware/argus-7.yaml --host 192.168.1.50
+python3 tools/preflight_validation.py --offline
+python3 tools/preflight_validation.py --host 192.168.1.50
 ```
 
----
+The network check uses ICMP and the OTA port only. It does not open the ESPHome API port.
 
-### 2. Acoustic Saturation Calculator (`acoustic_frequency_calc.py`)
+## ui_check.py
 
-Calculates power limits and safe operating envelopes for the **NS4168** Class-D amplifier driving internal or external speakers.
-
-- **Rail Saturation Power**: Calculates maximum unclipped RMS power from rail voltage ($V_{\text{rail}}$) and load impedance ($R_{\text{load}}$):
-  $$P_{\text{RMS}} = \frac{V_{\text{RMS}}^2}{R_{\text{load}}} = \frac{(V_{\text{rail}} / \sqrt{2})^2}{R_{\text{load}}}$$
-- **Acoustic Air Stiffness**: Models small-cavity air stiffness to determine high-pass filter cutoff frequencies ($f_{\text{HPF}} \ge 300\text{ Hz}$).
-- **Headroom Margin**: Enforces a 1.5 dB digital headroom margin to prevent rail clipping.
-
-**Usage**:
 ```bash
-# Model 5.0V rail into 8.0-ohm cavity speaker:
-python3 acoustic_frequency_calc.py --voltage 5.0 --impedance 8.0 --power-rating 3.0
-
-# Model 5.0V rail into 4.0-ohm bookshelf load:
-python3 acoustic_frequency_calc.py --voltage 5.0 --impedance 4.0 --power-rating 15.0
+python3 tools/ui_check.py
 ```
 
----
+It reads `UI/canvas.yaml`, `UI/hud.yaml`, `UI/bridge.yaml`, `UI/fonts.yaml` and the firmware packages. It reports:
 
-### 3. Music Assistant Query Resolver (`resolve_music_assistant.py`)
+- a widget that goes past its parent or the 800x480 screen
+- a widget ID that is used twice
+- a font that is not defined
+- text with characters that its font does not hold, in YAML or in a lambda that writes a label
+- user-facing text that says Standby instead of Off
+- a flag call with `LV_OBJ_FLAG_HIDDEN` instead of `lv_obj_set_hidden()`
 
-Turns a spoken music request into a Music Assistant artist, album, playlist or track. It only resolves: the Home Assistant `play_music_worker` script starts playback, and `--speaker` and `--dry-run` are accepted for its shell command.
+Fonts with `ignore_missing_glyphs: true` draw a missing character as nothing, and the build gives no error. This check finds those cases before a flash. Fonts that use Google glyphsets are not checked for glyphs, because the script cannot list their characters.
 
-- **Matching Logic**:
-  1. *Exact and token match*: names are compared after removing accents, punctuation and case, then by tokens and substrings.
-  2. *Fuzzy match*: a `difflib` ratio mixed with a simplified metaphone key (minimum score 0.70 to 0.85, depending on the media type).
-- **Spoken Alias Normalization**: Maps common Whisper speech transcription patterns (e.g., `"place no {query}"` -> `"Snow {query}"`).
-- **SQLite FTS5 Catalog**: `--sync-cache` writes `/config/.storage/mass_catalog.sqlite` (artists, albums and playlists, no tracks) and `mass_catalog_cache.json`. Catalog hits take a few ms; track queries and misses fall back to a live Music Assistant search.
+## resolve_music_assistant.py
 
-**Usage**:
+Home Assistant runs this script through `shell_command.resolve_mass_music`. It only finds the item and prints JSON. The `play_music_worker` script starts playback. `--speaker` and `--dry-run` are accepted for the shell command and do nothing here.
+
+- It removes leading phrases such as "can you play" or "music by", and a trailing "please".
+- It fixes some common speech-to-text errors, for example "place no ..." becomes "snow ...".
+- It compares names without accents, punctuation or case, then by tokens. Then it uses a fuzzy score that mixes `difflib` with a simple metaphone key. The minimum score is 0.70 to 0.85, by media type.
+- "Music" or "my music" returns a shuffle of the whole library (`builtin://playlist/random_tracks`).
+- For "*title* by *artist*", it tries the whole phrase, then the artist, then an album by that artist, then a track search.
+- `--sync-cache` writes a local catalog of artists, albums and playlists (SQLite FTS5) to `/config/.storage/`. Catalog hits take a few milliseconds. Tracks and misses go to a live Music Assistant search.
+
 ```bash
-# Test fuzzy resolution from CLI:
-python3 resolve_music_assistant.py --query "Snow Strippers" --mode play
-
-# Force refresh of local SQLite catalog cache:
-python3 resolve_music_assistant.py --sync-cache
+python3 tools/resolve_music_assistant.py --query "OK Computer by Radiohead" --mode play
+python3 tools/resolve_music_assistant.py --sync-cache
 ```
 
----
+## acoustic_frequency_calc.py
 
-### 4. Font Glyphset Harvester (`generate_font_glyphsets.py`)
+The script gives an estimate, not a measurement. The firmware does not use its volume ceiling.
 
-Harvests CJK, Cyrillic, and extended Latin glyphsets from media catalogs and reference tables.
+- Peak swing: the rail voltage minus 0.25 V for each of the two output transistors.
+- Maximum clean power: peak swing squared, divided by twice the load impedance.
+- High-pass cutoff: 0.67 times the cavity resonance (450 Hz by default).
+- Volume ceiling: the square root of half of min(1, rated power / maximum clean power), at most 80%.
 
-- **Deduplication**: Removes characters already present in ESPHome base glyphsets to prevent duplicate glyph errors during build.
-- **Partitioning**: Generates disjoint glyphset files for `Noto+Sans+JP@400`, `Noto+Sans+SC@400`, and `Noto+Sans+KR@400`.
-
-**Usage**:
 ```bash
-python3 generate_font_glyphsets.py --output-dir ../firmware/fonts/
+python3 tools/acoustic_frequency_calc.py --voltage 5.0 --impedance 8.0 --power-rating 3.0
 ```
+
+With these values, it gives 1.27 W maximum clean power, a 301.5 Hz cutoff and a 70.7% ceiling.
+
+## generate_font_glyphsets.py
+
+The script collects the CJK characters used in your Music Assistant library and adds the common Japanese and Chinese sets. It writes separate lists for Noto Sans JP, SC and KR, without characters that the base glyphsets already hold. ESPHome fails the build on a duplicate glyph.
+
+```bash
+python3 tools/generate_font_glyphsets.py --out-dir firmware/fonts/
+```
+
+The defaults for `--cache`, `--db` and the `--font-*` paths point to a home server layout. Set them for your system.

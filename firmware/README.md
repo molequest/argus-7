@@ -1,88 +1,64 @@
-# Firmware Subsystem: Argus-7
+# Firmware
 
-- **Node**: `argus-7`
-- **Hardware**: Elecrow CrowPanel Advance 7.0" ESP32-S3 HMI (V1.4)
-- **Framework**: ESPHome on ESP-IDF
+ESPHome firmware for the Elecrow CrowPanel Advance 7.0" V1.4 (ESP32-S3), built on ESP-IDF. The device name is `argus-7`.
 
----
+## Files
 
-## File Manifest
-
-| File | Purpose |
+| File | Contents |
 | :--- | :--- |
-| **[`argus-7.yaml`](./argus-7.yaml)** | Main ESPHome firmware configuration. |
-| **[`user_config.yaml`](./user_config.yaml)** | User-level substitutions (room name, entity IDs, radar bounds). |
-| **[`secrets.yaml.example`](./secrets.yaml.example)** | Template for Wi-Fi credentials and the API encryption key. |
-| **[`argus_helpers.h`](./argus_helpers.h)** | Shared C++ helpers: HUD line writers, backlight curve, STC8 writes, LVGL SRAM guard. |
-| **[`packages/`](./packages/)** | `audio_voice_media`, `ha_sync_hud`, `power_env_sensors` and `radar_presence` packages. |
-| **[`components/`](./components/)** | Local copies of the `ld2450` and `micro_wake_word` components. |
-| **[`models/`](./models/)** | `okay_nabu` wake word model. |
-| **[`fonts/`](./fonts/)** | Harvested CJK, Hangul, and Cyrillic font glyphset files. |
-| **[`sounds/`](./sounds/)** | Embedded 48kHz mono FLAC sound assets (chimes and alerts). |
+| [`argus-7.yaml`](argus-7.yaml) | Main configuration: boot steps, display, touch, LVGL, Wi-Fi and API |
+| [`user_config.yaml`](user_config.yaml) | Your values: rooms, entities, units, radar area, battery divider, network and server addresses |
+| [`secrets.yaml.example`](secrets.yaml.example) | Template for the Wi-Fi password and the API encryption key |
+| [`argus_helpers.h`](argus_helpers.h) | Shared C++ helpers: label writers, unit conversion, backlight curve, STC8 writes, LVGL SRAM guard |
+| [`packages/`](packages/) | `audio_voice_media`, `ha_sync_hud`, `power_env_sensors` and `radar_presence` |
+| [`components/`](components/) | Modified copies of the ESPHome `ld2450` and `micro_wake_word` components |
+| [`models/`](models/) | `okay_nabu` wake word model |
+| [`fonts/`](fonts/) | Icon font and the CJK glyph lists |
+| [`sounds/`](sounds/) | 48 kHz mono FLAC chimes and alerts |
 
----
+## Boot order
 
-## Hardware Initialization Sequence
+ESPHome runs the `on_boot` steps from the highest priority to the lowest.
 
-The firmware initializes peripherals in a priority-sequenced boot flow to prevent display flicker and eliminate audio transients:
+| Priority | Steps |
+| :--- | :--- |
+| 750 | Start the PCF8563 clock. Turn the backlight, buzzer and amplifier off through the STC8 coprocessor. Hold the I2S pins low. Read the clock. |
+| 450 | Hold back internal RAM, so that LVGL puts its 192 KB draw buffer in PSRAM. |
+| 350 | Release that RAM before Wi-Fi starts. |
+| 200 | Restart if the Wi-Fi driver did not start. Record Wi-Fi disconnect reasons for the diagnostics page. |
+| -100 | Turn the backlight on, set the volume, unmute media, and set up the screen. |
 
-```
-Power On / Reset
-  │
-  ├── [Priority 750: Pre-Component Hardware Initialization]
-  │     1. Clear PCF8563 RTC STOP bit (Reg 0x00 = 0x00) over I2C Bus A (0x51).
-  │     2. Set CrowPanel backlight to ~35% ambient level (cmd 158 to STC8H @ 0x30).
-  │     3. Silence piezo buzzer (cmd 247 to STC8H @ 0x30).
-  │     4. Force NS4168 amplifier into Standby (cmd 249 to STC8H @ 0x30).
-  │     5. Drive I2S lines (GPIO4 DOUT, GPIO5 BCLK, GPIO6 LRCLK) LOW as outputs to ground EMI.
-  │
-  ├── [Priority 600: ESP-IDF Driver Setup]
-  │     1. Initialize shared 400kHz I2C Bus A on GPIO15 (SDA) and GPIO16 (SCL).
-  │     2. Mount Octal PSRAM framebuffer and start ST7262 LCD controller.
-  │     3. Connect Goodix GT911 touch driver.
-  │     4. Initialize HLK-LD2450 radar UART interface on GPIO43/44.
-  │
-  └── [Priority -100: Application & Network Initialization]
-        1. Synchronize system clock from PCF8563 RTC.
-        2. Unmute NS4168 audio amplifier (cmd 248 to STC8H @ 0x30) once clocks are stable.
-        3. Establish Wi-Fi connection.
-        4. Connect to Home Assistant Native API.
-        5. Start MicroWakeWord pipeline in PSRAM and render LVGL dashboard.
-```
+The amplifier stays off until audio plays, and turns off again after the audio stops. At shutdown the firmware turns the amplifier off, then the backlight.
 
----
+## Behavior
 
-## Subsystem Details
+- **Memory**: Wi-Fi and lwIP buffers stay in internal RAM (`CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` is off). Keep at least 120 KB of internal DIRAM free. The last build left 202,228 B.
+- **Volume**: 0 to 100%. Each boot sets 65% (`default_volume` in `packages/audio_voice_media.yaml`).
+- **Wake chime**: after the wake word, a 0.3 s chime plays. The microphone ignores input for 300 ms (`va_chime_guard_ms`), so the chime does not start the command.
+- **Speaker**: one internal 3 W 8 ohm cavity speaker. Music Assistant applies the 300 Hz high-pass and cavity EQ. The firmware does not.
+- **Radar**: the LD2450 runs at 256000 baud on `GPIO43/44`. The link counts as lost after 10 s without a valid frame. When the radar sees no one, the screen turns off after the screen sleep delay (15 s by default, or Never).
+- **Battery**: read on `GPIO2` through a 100k/100k divider. The firmware shows USB power when the charger holds the cell at its float voltage, when the voltage rises, or when no cell is fitted. With no cell, the divider reads above 4.40 V. Readings taken during audio are skipped.
+- **Wi-Fi**: one network with a static address. Wi-Fi and the API use `reboot_timeout: 0s`, so a lost connection does not restart the device.
+- **Weather card**: shows outdoor values only. A value with no entity shows `--`. Set the entities, attributes and units in `user_config.yaml`.
 
-1. **Memory Allocation**:
-   - `lvgl: buffer_size: 25%`; an SRAM guard holds internal memory back during LVGL setup so Wi-Fi can start.
-   - `loop_task_stack_size: 16384` with lwIP sockets in SPIRAM; about 200 KB of internal DIRAM stays free (200,868 B on the last build).
-2. **Battery Telemetry & USB Power Fallback**:
-   - Monitored via `GPIO2` (ADC1_CH1) with a 1:2 voltage divider (100kΩ / 100kΩ).
-   - USB power is detected when the charger holds the cell at its float voltage (about 4.05-4.17 V on this ADC), when the voltage rises, or when no cell is fitted (the divider floats above 4.40 V; shown as `100%`, `"PWR: USB"`). Readings taken while audio plays are skipped.
-3. **Speaker**:
-   - One fixed speaker: the internal 3W 8Ω cavity speaker. Music Assistant applies its DSP (300Hz high-pass and cavity EQ).
-   - Volume runs from 0 to 100%.
-4. **Radar Presence Tracking**:
-   - UART multi-target tracking on GPIO43/44 at 256,000 baud.
-   - 10-second watchdog heartbeat resets presence state if radar communication stalls.
-5. **Wi-Fi**:
-   - One home network with a static address.
-   - `reboot_timeout: 0s` configured on both Wi-Fi and API to prevent unexpected reboots.
+## Build
 
----
+Run these commands from the repository root.
 
-## Building & Flashing
+1. Copy the secrets template, then edit `user_config.yaml`.
 
-1. Set up local secrets, then edit `user_config.yaml` for your network and Home Assistant entities:
    ```bash
-   cp secrets.yaml.example secrets.yaml
+   cp firmware/secrets.yaml.example firmware/secrets.yaml
    ```
-2. Validate configuration:
+
+2. Check the configuration and the UI.
+
    ```bash
-   python3 ../tools/preflight_validation.py --config argus-7.yaml --offline
+   python3 tools/preflight_validation.py --offline
    ```
-3. Compile firmware:
+
+3. Compile the firmware.
+
    ```bash
-   docker run --rm -v "$(git rev-parse --show-toplevel)":/config ghcr.io/esphome/esphome:stable compile /config/firmware/argus-7.yaml
+   docker run --rm -v "$PWD":/config ghcr.io/esphome/esphome:stable compile /config/firmware/argus-7.yaml
    ```
