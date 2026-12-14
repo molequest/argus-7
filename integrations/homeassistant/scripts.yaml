@@ -486,6 +486,14 @@ control_music:
         number:
           min: 0
           max: 100
+    volume_step:
+      description: "Percentage points for volume_up or volume_down. The default is 10"
+      example: 10
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 50
     speaker:
       description: "Target speaker: 'argus', 'voice_pe', 'kitchen', 'everywhere', or room name. Defaults to currently playing player, or whichever satellite received the voice request."
       example: "argus"
@@ -551,8 +559,7 @@ control_music:
                 - condition: template
                   value_template: >-
                     {{ cmd in ['play', 'resume', 'unpause', 'next', 'skip',
-                               'previous', 'prev', 'back', 'volume_up', 'up',
-                               'volume_down', 'down'] }}
+                               'previous', 'prev', 'back'] }}
               sequence:
                 - action: >-
                     {% set action_map = {
@@ -563,16 +570,29 @@ control_music:
                       'skip': 'media_player.media_next_track',
                       'previous': 'media_player.media_previous_track',
                       'prev': 'media_player.media_previous_track',
-                      'back': 'media_player.media_previous_track',
-                      'volume_up': 'media_player.volume_up',
-                      'up': 'media_player.volume_up',
-                      'volume_down': 'media_player.volume_down',
-                      'down': 'media_player.volume_down'
+                      'back': 'media_player.media_previous_track'
                     } %}
                     {{ action_map[cmd] }}
                   target:
                     entity_id: "{{ target_list }}"
                   continue_on_error: true
+            # The players' own volume_up step is 3 to 5 points, too small to hear. Step 10 points instead.
+            - conditions:
+                - condition: template
+                  value_template: "{{ cmd in ['volume_up', 'up', 'volume_down', 'down'] }}"
+              sequence:
+                - repeat:
+                    for_each: "{{ target_list }}"
+                    sequence:
+                      - action: media_player.volume_set
+                        target:
+                          entity_id: "{{ repeat.item }}"
+                        continue_on_error: true
+                        data:
+                          volume_level: >-
+                            {% set cur = state_attr(repeat.item, 'volume_level') | float(0.5) %}
+                            {% set stp = ([([volume_step | default(10) | float(10), 1] | max), 50] | min) / 100.0 %}
+                            {{ ([([cur + (stp if cmd in ['volume_up', 'up'] else -stp), 0] | max), 1] | min) | round(2) }}
             - conditions:
                 - condition: template
                   value_template: "{{ cmd in ['stop', 'clear_queue'] }}"
@@ -652,3 +672,263 @@ control_music:
           {% endif %}
     - stop: "Done"
       response_variable: ctl_result
+
+thermostat_control:
+  alias: "Thermostat Control"
+  description: "Set, raise, or lower the thermostat target, turn it on or off, turn eco on or off, or report its state. The modes and presets come from the thermostat itself. Returns status and message."
+  mode: queued
+  max: 5
+  fields:
+    command:
+      description: "set, up, down, on, off, eco_on, eco_off, or status"
+      example: "set"
+      required: true
+      selector:
+        select:
+          options: ["set", "up", "down", "on", "off", "eco_on", "eco_off", "status"]
+    temperature:
+      description: "Target for set, in the thermostat's unit"
+      example: 68
+      required: false
+      selector:
+        number:
+          min: 10
+          max: 95
+    delta:
+      description: "Degrees for up or down. The default is 2 for Fahrenheit and 1 for Celsius"
+      example: 2
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 10
+  sequence:
+    - variables:
+        ent: "climate.home"
+        cmd: "{{ command | lower | trim }}"
+        start_state: "{{ states(ent) }}"
+        presets: "{{ state_attr(ent, 'preset_modes') or [] }}"
+        eco_preset: "{{ 'eco' if 'eco' in presets else '' }}"
+        normal_preset: "{{ 'none' if 'none' in presets else (presets | reject('eq', 'eco') | list | first | default('')) }}"
+        was_eco: "{{ eco_preset != '' and state_attr(ent, 'preset_mode') == eco_preset }}"
+        # TURN_ON is 256 and TURN_OFF is 128. Without them, use the first mode that is not off.
+        feats: "{{ state_attr(ent, 'supported_features') | int(0) }}"
+        on_mode: "{{ (state_attr(ent, 'hvac_modes') or []) | reject('eq', 'off') | list | first | default('') }}"
+        is_f: "{{ (state_attr(ent, 'max_temp') | float(90)) > 45 }}"
+        min_t: "{{ state_attr(ent, 'min_temp') | float(50 if is_f else 10) }}"
+        max_t: "{{ state_attr(ent, 'max_temp') | float(90 if is_f else 32) }}"
+        step: "{{ (delta | float(0)) if (delta is defined and delta | float(0) > 0) else (2 if is_f else 1) }}"
+        mode_words: "{{ {'heat': 'heat', 'cool': 'cool', 'heat_cool': 'heat and cool', 'auto': 'auto', 'dry': 'dry', 'fan_only': 'fan only', 'off': 'off'} }}"
+    - if:
+        - condition: template
+          value_template: "{{ start_state in ['unavailable', 'unknown'] }}"
+      then:
+        - variables:
+            result: "{{ {'status': 'unavailable', 'message': 'The thermostat is not responding.'} }}"
+        - stop: "Unavailable"
+          response_variable: result
+
+    - if:
+        - condition: template
+          value_template: "{{ cmd == 'status' }}"
+      then:
+        - variables:
+            result: >-
+              {% set tgt = state_attr(ent, 'temperature') %}
+              {% set cur = state_attr(ent, 'current_temperature') %}
+              {% set act = state_attr(ent, 'hvac_action') | default('', true) | string %}
+              {% set doing = {'heating': 'heating', 'preheating': 'heating', 'cooling': 'cooling', 'idle': 'idle', 'drying': 'drying', 'fan': 'running the fan'}.get(act, '') %}
+              {% if start_state == 'off' %}
+                {% set msg = 'The thermostat is off.' %}
+              {% elif was_eco or tgt is none %}
+                {% set msg = 'The thermostat is in eco mode' ~ ((' and ' ~ doing) if doing else '') ~ '.' %}
+              {% else %}
+                {% set msg = 'The ' ~ mode_words.get(start_state, start_state) ~ ' is set to ' ~ ('%g' | format(tgt | float)) ~ ' degrees' ~ ((' and ' ~ doing) if doing else '') ~ '.' %}
+              {% endif %}
+              {% if cur is not none %}
+                {% set msg = msg ~ ' It is ' ~ ('%g' | format(cur | float | round(0))) ~ ' degrees inside.' %}
+              {% endif %}
+              {{ {'status': 'ok', 'message': msg} }}
+        - stop: "Status"
+          response_variable: result
+
+    - if:
+        - condition: template
+          value_template: "{{ cmd in ['on', 'off'] }}"
+      then:
+        - if:
+            - condition: template
+              value_template: "{{ cmd == 'on' and start_state == 'off' }}"
+          then:
+            - if:
+                - condition: template
+                  value_template: "{{ (feats | bitwise_and(256)) > 0 }}"
+              then:
+                - action: climate.turn_on
+                  target:
+                    entity_id: "{{ ent }}"
+              else:
+                - action: climate.set_hvac_mode
+                  target:
+                    entity_id: "{{ ent }}"
+                  data:
+                    hvac_mode: "{{ on_mode }}"
+        - if:
+            - condition: template
+              value_template: "{{ cmd == 'off' and start_state != 'off' }}"
+          then:
+            - if:
+                - condition: template
+                  value_template: "{{ (feats | bitwise_and(128)) > 0 }}"
+              then:
+                - action: climate.turn_off
+                  target:
+                    entity_id: "{{ ent }}"
+              else:
+                - action: climate.set_hvac_mode
+                  target:
+                    entity_id: "{{ ent }}"
+                  data:
+                    hvac_mode: "off"
+        - wait_template: "{{ is_state(ent, 'off') == (cmd == 'off') }}"
+          timeout: 15
+          continue_on_timeout: true
+        - variables:
+            result: >-
+              {% set now_state = states(ent) %}
+              {% if cmd == 'on' and start_state != 'off' %}
+                {{ {'status': 'ok', 'message': 'The thermostat is already on, set to ' ~ mode_words.get(now_state, now_state) ~ '.'} }}
+              {% elif cmd == 'off' and start_state == 'off' %}
+                {{ {'status': 'ok', 'message': 'The thermostat is already off.'} }}
+              {% elif (now_state == 'off') != (cmd == 'off') %}
+                {{ {'status': 'failed', 'message': 'The thermostat did not turn ' ~ cmd ~ '.'} }}
+              {% elif cmd == 'on' %}
+                {{ {'status': 'ok', 'message': 'Turned the thermostat on, set to ' ~ mode_words.get(now_state, now_state) ~ '.'} }}
+              {% else %}
+                {{ {'status': 'ok', 'message': 'Turned the thermostat off.'} }}
+              {% endif %}
+        - stop: "Power"
+          response_variable: result
+
+    - if:
+        - condition: template
+          value_template: "{{ cmd in ['eco_on', 'eco_off'] }}"
+      then:
+        - if:
+            - condition: template
+              value_template: "{{ eco_preset == '' or start_state == 'off' or (cmd == 'eco_on') == was_eco }}"
+          then:
+            - variables:
+                result: >-
+                  {% if eco_preset == '' %}
+                    {{ {'status': 'unsupported', 'message': 'The thermostat has no eco mode.'} }}
+                  {% elif start_state == 'off' %}
+                    {{ {'status': 'failed', 'message': 'The thermostat is off.'} }}
+                  {% else %}
+                    {{ {'status': 'ok', 'message': 'Eco mode is already ' ~ ('on' if was_eco else 'off') ~ '.'} }}
+                  {% endif %}
+            - stop: "Eco unchanged"
+              response_variable: result
+        - action: climate.set_preset_mode
+          target:
+            entity_id: "{{ ent }}"
+          data:
+            preset_mode: "{{ eco_preset if cmd == 'eco_on' else normal_preset }}"
+        - wait_template: "{{ (state_attr(ent, 'preset_mode') == eco_preset) == (cmd == 'eco_on') }}"
+          timeout: 10
+          continue_on_timeout: true
+        - variables:
+            result: >-
+              {% if not wait.completed %}
+                {{ {'status': 'failed', 'message': 'The thermostat did not change its eco mode.'} }}
+              {% else %}
+                {{ {'status': 'ok', 'message': 'Eco mode is ' ~ ('on' if cmd == 'eco_on' else 'off') ~ '.'} }}
+              {% endif %}
+        - stop: "Eco"
+          response_variable: result
+
+    - if:
+        - condition: template
+          value_template: "{{ cmd in ['set', 'up', 'down'] }}"
+      then:
+        - if:
+            - condition: template
+              value_template: "{{ cmd == 'set' and not (min_t <= (temperature | float(-1000)) <= max_t) }}"
+          then:
+            - variables:
+                result: "{{ {'status': 'failed', 'message': 'The thermostat goes from ' ~ ('%g' | format(min_t)) ~ ' to ' ~ ('%g' | format(max_t)) ~ ' degrees.'} }}"
+            - stop: "Out of range"
+              response_variable: result
+        # A thermostat refuses a new target while it is off or in eco, so leave those first
+        - if:
+            - condition: template
+              value_template: "{{ start_state == 'off' }}"
+          then:
+            - if:
+                - condition: template
+                  value_template: "{{ (feats | bitwise_and(256)) > 0 }}"
+              then:
+                - action: climate.turn_on
+                  target:
+                    entity_id: "{{ ent }}"
+              else:
+                - action: climate.set_hvac_mode
+                  target:
+                    entity_id: "{{ ent }}"
+                  data:
+                    hvac_mode: "{{ on_mode }}"
+            - wait_template: "{{ not is_state(ent, 'off') }}"
+              timeout: 15
+              continue_on_timeout: true
+        - if:
+            - condition: template
+              value_template: "{{ was_eco and normal_preset != '' }}"
+          then:
+            - action: climate.set_preset_mode
+              target:
+                entity_id: "{{ ent }}"
+              data:
+                preset_mode: "{{ normal_preset }}"
+            - wait_template: "{{ state_attr(ent, 'temperature') is not none and state_attr(ent, 'preset_mode') != eco_preset }}"
+              timeout: 10
+              continue_on_timeout: true
+        - variables:
+            base: "{{ state_attr(ent, 'temperature') | float(-1000) }}"
+        - if:
+            - condition: template
+              value_template: "{{ cmd != 'set' and base == -1000 }}"
+          then:
+            - variables:
+                result: "{{ {'status': 'failed', 'message': 'I could not read the thermostat target.'} }}"
+            - stop: "No target"
+              response_variable: result
+        - variables:
+            raw: "{{ (temperature | float) if cmd == 'set' else (base + (step if cmd == 'up' else -step)) }}"
+            target: >-
+              {% set t = [[raw | float, min_t] | max, max_t] | min %}
+              {{ (t | round(0)) if is_f else ((t * 2) | round(0) / 2) }}
+        - action: climate.set_temperature
+          target:
+            entity_id: "{{ ent }}"
+          data:
+            temperature: "{{ target }}"
+        - wait_template: "{{ ((state_attr(ent, 'temperature') | float(-1000)) - (target | float)) | abs < 0.1 }}"
+          timeout: 10
+          continue_on_timeout: true
+        - variables:
+            result: >-
+              {% set lead = ('Turned the thermostat on. ' if start_state == 'off' else '') ~ ('Turned off eco. ' if was_eco else '') %}
+              {% set edge = ' That is the highest it goes.' if (target | float) >= max_t and cmd == 'up'
+                            else (' That is the lowest it goes.' if (target | float) <= min_t and cmd == 'down' else '') %}
+              {% if not wait.completed %}
+                {{ {'status': 'failed', 'message': lead ~ 'The thermostat did not take the new target.'} }}
+              {% else %}
+                {{ {'status': 'ok', 'message': lead ~ 'Set the thermostat to ' ~ ('%g' | format(target | float)) ~ ' degrees.' ~ edge} }}
+              {% endif %}
+        - stop: "Target"
+          response_variable: result
+
+    - variables:
+        result: "{{ {'status': 'unsupported', 'message': 'I cannot do that with the thermostat.'} }}"
+    - stop: "Unsupported"
+      response_variable: result

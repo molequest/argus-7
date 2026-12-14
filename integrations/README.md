@@ -35,7 +35,8 @@ The music resolver script is in [`../tools/resolve_music_assistant.py`](../tools
 | :--- | :--- | :--- |
 | `light_multi_area.yaml` | `LightAreas` | "turn on the living room and kitchen lights", "dim the office, kitchen and dining room lights to 30 percent" |
 | `light_all.yaml` | `HassTurnOn`, `HassTurnOff` | "turn on all the lights", "whole house lights off" |
-| `music.yaml` | `PlayMusic`, `ShuffleMusic`, `ControlMusic`, `WhatsPlaying`, `TransferMusic` | "play OK Computer by Radiohead", "shuffle my music", "turn it up a bit", "set the volume to 40", "skip this one", "mute" |
+| `music.yaml` | `PlayMusic`, `ShuffleMusic`, `ControlMusic`, `WhatsPlaying`, `TransferMusic` | "play OK Computer by Radiohead", "shuffle my music", "turn the volume up by 20", "max volume", "skip this one" |
+| `thermostat.yaml` | `ThermostatControl` | "set the thermostat to 68", "turn up the heat", "turn on eco mode", "what's the thermostat set to" |
 | `weather.yaml` | `GetWeather` | "what's the weather", "will it rain today" |
 | `temperature_unit.yaml` | `SetTemperatureUnit` | "switch to Celsius" |
 | `navigation.yaml` | `ArgusSwitchView` | "show the debug screen", "switch to the home screen" |
@@ -49,4 +50,12 @@ Home Assistant's built-in sentences handle one room or one device, for example "
 - `play_music_worker` then starts playback in the background.
 - When a voice command started the request, the worker waits up to 12 seconds for playback. If nothing plays, the satellite says "Sorry, *name* did not start playing."
 - `control_music` handles pause, resume, next, previous, volume and mute. It returns a status, so a missing player, an unsupported command or a volume that did not change gets a spoken reply.
-- Volume is limited to 0 to 100%.
+- Volume is limited to 0 to 100%. "Volume up" and "volume down" change it by 10 points, or by the number in "by 20".
+
+## Thermostat
+
+- `thermostat_control` sets, raises or lowers the target, turns the thermostat on or off, turns eco on or off, and reports the state. Set its `ent` variable to your climate entity.
+- It reads the modes, presets and temperature range from the thermostat. "Turn on" uses `climate.turn_on` when the thermostat supports it, or the first mode that is not off.
+- A new target first turns the thermostat on and leaves eco, because many thermostats refuse a target while off or in eco.
+- "Up" and "down" change the target by 2 °F or 1 °C, or by the number in "by 3 degrees". A target outside the thermostat's range gets a spoken reply and no change.
+- The `ThermostatControl` intent script speaks the script's reply, for example "Set the thermostat to 68 degrees."

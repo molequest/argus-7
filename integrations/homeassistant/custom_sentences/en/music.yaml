@@ -104,6 +104,13 @@ intents:
           - "(bring|put) [the] (volume|music) up [<a_bit>] [on [the] {speaker}]"
           - "(raise|increase) [the] [volume|music] <a_bit> [on [the] {speaker}]"
           - "[make it] [a] (bit|little) louder [on [the] {speaker}]"
+          - "turn [the] speaker up"
+          - "turn up [the] speaker"
+          # "By N" forms step N points instead of 10
+          - "turn [the] [volume|music|speaker] up by {music_volume_step:volume_step}[%| percent] [on [the] {speaker}]"
+          - "turn up [the] [volume|music|speaker] by {music_volume_step:volume_step}[%| percent] [on [the] {speaker}]"
+          - "(raise|increase) [the] [volume|music] by {music_volume_step:volume_step}[%| percent] [on [the] {speaker}]"
+          - "volume up by {music_volume_step:volume_step}[%| percent] [on [the] {speaker}]"
         slots:
           command: "volume_up"
       - sentences:
@@ -123,8 +130,23 @@ intents:
           - "(bring|put) [the] (volume|music) down [<a_bit>] [on [the] {speaker}]"
           - "(lower|decrease) [the] [volume|music] <a_bit> [on [the] {speaker}]"
           - "[make it] [a] (bit|little) quieter [on [the] {speaker}]"
+          - "turn [the] speaker down"
+          - "turn down [the] speaker"
+          - "turn [the] [volume|music|speaker] down by {music_volume_step:volume_step}[%| percent] [on [the] {speaker}]"
+          - "turn down [the] [volume|music|speaker] by {music_volume_step:volume_step}[%| percent] [on [the] {speaker}]"
+          - "(lower|decrease) [the] [volume|music] by {music_volume_step:volume_step}[%| percent] [on [the] {speaker}]"
+          - "volume down by {music_volume_step:volume_step}[%| percent] [on [the] {speaker}]"
         slots:
           command: "volume_down"
+      - sentences:
+          - "(max|maximum|full) volume [on [the] {speaker}]"
+          - "volume [to|at] (max|maximum|full) [on [the] {speaker}]"
+          - "set [the] volume to (max|maximum|full) [on [the] {speaker}]"
+          - "turn [the] (volume|music|speaker) [up] (to (max|maximum|full)|all the way up) [on [the] {speaker}]"
+          - "turn it [up] all the way up [on [the] {speaker}]"
+        slots:
+          command: "set_volume"
+          volume_level: 100
       - sentences:
           - "volume {volume_level}[%| percent] [on [the] {speaker}]"
           - "set [the] volume [to|at] {volume_level}[%| percent] [on [the] {speaker}]"
@@ -266,3 +288,9 @@ lists:
       type: "percentage"
       from: 0
       to: 100
+  # Not named volume_step: the built-in relative volume intent has a list with that name
+  music_volume_step:
+    range:
+      type: "percentage"
+      from: 1
+      to: 50
