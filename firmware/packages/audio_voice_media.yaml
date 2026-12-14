@@ -16,8 +16,12 @@ substitutions:
   ww_preduck_ms: "3000"
   # The mic stays muted this long after the wake chime starts, so the chime cannot open
   # Home Assistant's speech window before the user talks. The 0.30 s short chime starts about
-  # 0.1 s after the mute; a 1.1 s guard over the old 0.95 s chime cut off fast commands like "stop".
-  va_chime_guard_ms: "500"
+  # 0.1 s after the mute, so at most about 0.1 s of its tail reaches the mic. That is shorter
+  # than the 0.3 s of speech Home Assistant needs to start a command. 500 ms cut off the first
+  # word of fast commands (2026-12-13), and a 1.1 s guard over the old 0.95 s chime cut off "stop".
+  va_chime_guard_ms: "300"
+  # Media volume after every boot. Volume changes still work until the next boot.
+  default_volume: "65%"
 
 microphone:
   - platform: i2s_audio
@@ -82,7 +86,7 @@ media_player:
     name: "Media Player"
     id: argus_media_player
     buffer_size: 32768
-    volume_initial: 50%
+    volume_initial: ${default_volume}
     volume_increment: 5%
     volume_max: 100%
     on_state:

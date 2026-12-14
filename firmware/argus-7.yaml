@@ -99,8 +99,10 @@ esphome:
               - speaker.mute_on: announcement_resampler
         - lambda: "id(g_internal_backlight_adjustment) = true;"
         - light.turn_on: { id: display_backlight, brightness: 100% }
-        - media_player.volume_set: { id: argus_media_player, volume: 50% }
-        - script.execute: { id: sync_media_volume_ui, level: 0.50f }
+        - media_player.volume_set: { id: argus_media_player, volume: "${default_volume}" }
+        - script.execute:
+            id: sync_media_volume_ui
+            level: !lambda "return id(argus_media_player).volume;"
         - media_player.unmute: { id: argus_media_player }
         - lambda: |-
             id(va_allow_speech) = true;
@@ -159,9 +161,11 @@ esphome:
         - script.execute: sync_lights_header
         - script.execute: script_refresh_temp_ui
         - script.execute: script_sync_ww_cutoff
+        # 30 s on the first boot only. The radar keeps a timeout set in Home Assistant across reboots.
         - lambda: |-
-            if (!id(radar_timeout_num).has_state() || id(radar_timeout_num).state != 30.0f) {
+            if (!id(g_radar_timeout_initialized)) {
               id(radar_timeout_num).make_call().set_value(30.0f).perform();
+              id(g_radar_timeout_initialized) = true;
             }
         - script.execute: script_set_radar_multi_target
         - delay: 500ms
@@ -528,6 +532,7 @@ globals:
   - { id: g_hum_fail_count, type: uint8_t, restore_value: no, initial_value: '0' }
   - { id: g_radar_online, type: bool, restore_value: no, initial_value: 'true' }
   - { id: g_target_temp_f, type: float, restore_value: yes, initial_value: '70.0' }
+  - { id: g_radar_timeout_initialized, type: bool, restore_value: yes, initial_value: 'false' }
   - { id: g_battery_is_usb, type: bool, restore_value: no, initial_value: 'true' }
   - { id: g_battery_is_charging, type: bool, restore_value: no, initial_value: 'false' }
   - { id: g_battery_v_prev, type: float, restore_value: no, initial_value: '0.0' }

@@ -416,24 +416,6 @@ sensor:
       - throttle: 30s
     lambda: "return id(battery_voltage_raw).has_state() ? id(battery_voltage_raw).state : 0.0f;"
 
-  - platform: template
-    name: "Room Dew Point"
-    id: room_dew_point
-    internal: true
-    unit_of_measurement: "°C"
-    accuracy_decimals: 1
-    update_interval: 30s
-    lambda: |-
-      if (!id(room_temp).has_state() || !id(room_hum).has_state()) return NAN;
-      const float temp_c = id(room_temp).state;
-      const float rh_pct = id(room_hum).state;
-      if (std::isnan(temp_c) || std::isnan(rh_pct) || rh_pct <= 0.0f || rh_pct > 100.0f) return NAN;
-      constexpr float kA = 17.625f, kB = 243.04f;
-      const float gamma = ((kA * temp_c) / (kB + temp_c)) + logf(rh_pct / 100.0f);
-      return (kB * gamma) / (kA - gamma);
-    on_value:
-      - script.execute: script_refresh_temp_ui
-
 binary_sensor:
   - platform: gpio
     name: "Board Boot Button"
