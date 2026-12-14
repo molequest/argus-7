@@ -6,10 +6,12 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import List, Optional, Tuple
 
@@ -100,14 +102,27 @@ class PreFlightValidator:
             return False, f"Configuration file not found at path: {self.config_path}"
 
         print(f"[*] Validating YAML schema for {self.config_path.name}...")
+        scratch: Optional[Path] = None
         if shutil.which("esphome") is not None:
             cmd: List[str] = ["esphome", "config", str(self.config_path)]
         else:
             repo_root = self.config_path.parent.parent
+            if not (self.config_path.parent / "secrets.yaml").exists():
+                # No real secrets: check a copy that uses test secrets from the example, like CI does.
+                scratch = self._copy_with_test_secrets(repo_root)
+                repo_root = scratch
             cmd = [
                 "docker", "run", "--rm", "-v", f"{repo_root}:/config",
                 "ghcr.io/esphome/esphome:stable", "config", f"/config/firmware/{self.config_path.name}",
             ]
+            if scratch is not None:
+                # Give the build cache back to this user, so the temp copy can be removed afterwards.
+                owner = f"{os.getuid()}:{os.getgid()}"
+                cmd[4:] = [
+                    f"{repo_root}:/config", "--entrypoint", "sh", "ghcr.io/esphome/esphome:stable", "-c",
+                    f'esphome config "/config/firmware/{self.config_path.name}"; rc=$?; '
+                    f"chown -R {owner} /config; exit $rc",
+                ]
 
         try:
             result = subprocess.run(
@@ -125,6 +140,24 @@ class PreFlightValidator:
             return False, f"Validation failed with code {result.returncode}:\n{result.stdout}"
         except Exception as exc:  # pylint: disable=broad-except
             return False, f"Execution exception during YAML validation: {exc}"
+        finally:
+            if scratch is not None:
+                shutil.rmtree(scratch, ignore_errors=True)
+
+    @staticmethod
+    def _copy_with_test_secrets(repo_root: Path) -> Path:
+        """Copy firmware/ and UI/ to a temp folder and add secrets.yaml made from the example."""
+        scratch = Path(tempfile.mkdtemp(prefix="argus7-preflight-"))
+        skip = shutil.ignore_patterns(".esphome", "__pycache__", "secrets.yaml")
+        shutil.copytree(repo_root / "firmware", scratch / "firmware", ignore=skip)
+        shutil.copytree(repo_root / "UI", scratch / "UI", ignore=skip)
+        example = (repo_root / "firmware" / "secrets.yaml.example").read_text(encoding="utf-8")
+        test_key = "QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE="
+        (scratch / "firmware" / "secrets.yaml").write_text(
+            example.replace("Your_32_Byte_Base64_Key_Here", test_key), encoding="utf-8"
+        )
+        scratch.chmod(0o755)
+        return scratch
 
     def check_icmp_reachability(self, host: Optional[str] = None) -> bool:
         """Test if a host responds to ICMP ping without consuming TCP :6053 sockets."""
