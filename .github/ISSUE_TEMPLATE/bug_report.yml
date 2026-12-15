@@ -1,0 +1,53 @@
+name: Bug Report
+description: Report a firmware, UI, audio, or Home Assistant integration bug
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue. Please confirm you have removed any Wi-Fi passwords, API keys, or private hostnames before submitting.
+
+  - type: input
+    id: hardware
+    attributes:
+      label: Hardware & Revision
+      description: Board revision and attached peripherals (e.g., CrowPanel Advance 7.0 V1.4, HLK-LD2450)
+      placeholder: "CrowPanel Advance 7.0 V1.4"
+    validations:
+      required: true
+
+  - type: input
+    id: esphome_version
+    attributes:
+      label: ESPHome Version
+      placeholder: "2026.11.3"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Clear description of what happened
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: Steps to trigger the behavior
+      placeholder: |
+        1. Open LIGHTS tab
+        2. Tap room toggle
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Diagnostics HUD / Logs
+      description: Relevant readings from the DIAGNOSTICS page or ESPHome API logs (redact any private info)
+      render: text

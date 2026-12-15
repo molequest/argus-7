@@ -1,0 +1,34 @@
+name: Feature Request
+description: Suggest an improvement or new capability for Argus-7
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Firmware / Sensors
+        - LVGL Dashboard / UI
+        - Voice / Home Assistant Intents
+        - Music Assistant / Audio
+        - Tooling / CI
+        - Documentation
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: Describe what you are trying to accomplish or what limitation you hit
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: How you would like this to work
+    validations:
+      required: true

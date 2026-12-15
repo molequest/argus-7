@@ -1,3 +1,5 @@
+[← Back to Argus-7 README](../README.md)
+
 # Tools
 
 Python scripts for checks, modeling, fonts and music lookup. All of them pass `mypy --strict`. Run the commands below from the repository root.
