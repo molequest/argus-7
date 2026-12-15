@@ -1031,32 +1031,13 @@ widgets:
                       border_width: 0
                       pad_all: 0
                   # Right control rail
-                  - label:
-                      x: 368
-                      y: 66
-                      width: 168
-                      height: 18
-                      text: "HOUSE"
-                      text_color: 0xA1A7B8
-                      text_align: CENTER
-                      text_font: comfortaa_15
-                  - label:
-                      id: climateHouseTempLabel
-                      x: 368
-                      y: 92
-                      width: 168
-                      height: 46
-                      text: "--°"
-                      text_color: 0xFFFFFF
-                      text_align: CENTER
-                      text_font: comfortaa_40
                   # The mode button steps through the thermostat's own modes. ECO appears when it has an eco preset.
                   - button:
                       id: climateModeButton
                       on_click:
                         - script.execute: script_climate_toggle_mode
                       x: 368
-                      y: 184
+                      y: 144
                       width: 168
                       height: 52
                       bg_color: 0x1E1F24
@@ -1077,7 +1058,7 @@ widgets:
                       on_click:
                         - script.execute: script_climate_toggle_eco
                       x: 368
-                      y: 252
+                      y: 212
                       width: 168
                       height: 52
                       bg_color: 0x1E1F24

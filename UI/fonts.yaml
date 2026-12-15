@@ -114,13 +114,6 @@
   glyphs: ["0123456789°FC%.-+ "]
 
 - file: "gfonts://Comfortaa"
-  id: comfortaa_40
-  size: 40
-  bpp: 4
-  ignore_missing_glyphs: true
-  glyphs: ["0123456789°FC%.-+ "]
-
-- file: "gfonts://Comfortaa"
   id: comfortaa_80
   size: 80
   bpp: 4
