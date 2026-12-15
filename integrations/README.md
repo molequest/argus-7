@@ -21,11 +21,11 @@ The panel reads each reply. If the reply looks like a failure ("sorry", "couldn'
 | File | Contents |
 | :--- | :--- |
 | [`homeassistant/configuration.yaml`](homeassistant/configuration.yaml) | `intent_script` handlers and `shell_command` entries to merge into your configuration |
-| [`homeassistant/scripts.yaml`](homeassistant/scripts.yaml) | `play_music`, `play_music_worker`, `control_music` and `resolve_music_speaker` |
+| [`homeassistant/scripts.yaml`](homeassistant/scripts.yaml) | `play_music`, `play_music_worker`, `control_music`, `resolve_music_speaker` and `thermostat_control` |
 | [`homeassistant/automations.yaml`](homeassistant/automations.yaml) | Refreshes the music catalog cache at startup and every 4 hours |
 | [`homeassistant/custom_sentences/en/`](homeassistant/custom_sentences/en/) | Sentence files, listed below |
 | [`homeassistant/scripts/sync_mass_dsp.py`](homeassistant/scripts/sync_mass_dsp.py) | Applies the speaker DSP in Music Assistant, or prints it with `inspect`. Saving needs a Music Assistant admin token |
-| [`musicassistant/mass_dsp_profiles.json`](musicassistant/mass_dsp_profiles.json) | DSP notes for the internal 3 W 8 ohm cavity speaker: 300 Hz high-pass and EQ |
+| [`musicassistant/mass_dsp_profiles.json`](musicassistant/mass_dsp_profiles.json) | DSP notes for the internal 3 W 8 ohm cavity speaker: 300 Hz 24 dB/oct high-pass, -2.5 dB preamp, and 4-band cavity EQ |
 
 The music resolver script is in [`../tools/resolve_music_assistant.py`](../tools/resolve_music_assistant.py). Copy it to `/config/scripts/` in Home Assistant.
 
