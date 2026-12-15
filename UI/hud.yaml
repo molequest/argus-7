@@ -157,7 +157,7 @@ widgets:
             styles: hud_data
             x: 8
             y: 158
-            text: "USB (5.0V)"
+            text: "Power: USB 5.0V"
             text_color: 0x4ADE80
 
   # Card 2: Spatial Radar (LD2450)
@@ -249,7 +249,7 @@ widgets:
             y: 28
             width: 234
             long_mode: CLIP
-            text: "State: Ready (Okay Nabu)"
+            text: "State: Ready"
             text_color: 0xC4B5FD
         - label:
             id: lbl_va_wake
@@ -281,7 +281,7 @@ widgets:
             styles: hud_data_dim
             x: 8
             y: 112
-            text: "Ducking: 0 dB (Normal)"
+            text: "Ducking: 0 dB"
         - label:
             id: lbl_va_tts
             styles: hud_data
@@ -293,7 +293,7 @@ widgets:
             styles: hud_data_dim
             x: 8
             y: 154
-            text: "Mic: Board Mic (16kHz PDM)"
+            text: "Mic: Board 16kHz PDM"
 
   # Card 4: Environment & Telemetry
   - obj:
@@ -506,7 +506,7 @@ widgets:
             width: 310
             text_align: CENTER
             long_mode: CLIP
-            text: "Voice: Ready (Okay Nabu)"
+            text: "Voice: Ready"
             text_color: 0xC4B5FD
 
   # Bottom Media Marquee

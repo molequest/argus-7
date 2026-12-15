@@ -131,7 +131,7 @@ media_player:
                     - not: voice_assistant.is_running
                     - micro_wake_word.is_running
                 then:
-                  - lambda: 'argus::set_label(id(lbl_va_status), "State: Ready (Idle)", 0x988EB2U);'
+                  - lambda: 'argus::set_label(id(lbl_va_status), "State: Ready", 0x988EB2U);'
 
       - if:
           condition:
@@ -527,7 +527,7 @@ voice_assistant:
         const std::string err_line = str_sprintf("Err: %s", argus::sanitize_line(message).c_str());
         argus::set_label(id(lbl_va_status), err_line.c_str(), 0xEF4444U);
         argus::set_label(id(lbl_va_banner), "Voice: Error", 0xEF4444U);
-        argus::set_label(id(lbl_va_duck), "Ducking: 0 dB (Normal)", 0x988EB2U);
+        argus::set_label(id(lbl_va_duck), "Ducking: 0 dB", 0x988EB2U);
     - if:
         condition:
           voice_assistant.is_running:
@@ -675,8 +675,8 @@ switch:
           const auto models = id(mww).get_wake_words();
           const float cutoff = models.empty() ? ${ww_cutoff}f : models.front()->get_probability_cutoff() / 255.0f;
           argus::set_hud_wake_label(id(lbl_va_wake), true, cutoff);
-          argus::set_label(id(lbl_va_status), "State: Ready (Idle)", 0x988EB2U);
-          argus::set_label(id(lbl_va_banner), "Voice: Ready (Okay Nabu)", 0xC4B5FDU);
+          argus::set_label(id(lbl_va_status), "State: Ready", 0x988EB2U);
+          argus::set_label(id(lbl_va_banner), "Voice: Ready", 0xC4B5FDU);
       - if:
           condition:
             lambda: "return id(g_boot_completed);"
@@ -803,7 +803,7 @@ script:
             - lambda: |-
                 argus::set_label(id(lbl_va_status), "State: Listening...", 0xC4B5FDU);
                 argus::set_label(id(lbl_va_banner), "LISTENING...", 0xC4B5FDU);
-                argus::set_label(id(lbl_va_duck), "Ducking: -35 dB (Active)", 0xE5C07BU);
+                argus::set_label(id(lbl_va_duck), "Ducking: -35 dB Active", 0xE5C07BU);
             # Without echo cancellation the mic hears the chime, which opened the speech window and cut commands short
             - microphone.mute: board_mic
             - script.execute: va_chime_guard
@@ -901,7 +901,7 @@ script:
       - lambda: |-
           id(g_media_ducking_db) = ${ww_preduck_db};
           id(media_spk_mixer_input)->apply_ducking(${ww_preduck_db}, 0U);
-          argus::set_label(id(lbl_va_duck), "Ducking: -${ww_preduck_db} dB (Wake?)", 0xE5C07BU);
+          argus::set_label(id(lbl_va_duck), "Ducking: -${ww_preduck_db} dB Wake", 0xE5C07BU);
       - delay: ${ww_preduck_ms}ms
       - if:
           condition:
@@ -910,7 +910,7 @@ script:
             - lambda: |-
                 id(g_media_ducking_db) = 0;
                 id(media_spk_mixer_input)->apply_ducking(0, 500U);
-                argus::set_label(id(lbl_va_duck), "Ducking: 0 dB (Normal)", 0x988EB2U);
+                argus::set_label(id(lbl_va_duck), "Ducking: 0 dB", 0x988EB2U);
 
   - id: script_amp_unmute
     mode: restart
@@ -958,12 +958,12 @@ script:
 
           if (lifecycle_state == "listening") {
             if (!id(g_cast_gated)) { change_media = true; media_db = 35; }
-            duck_txt = "Ducking: -35 dB (Active)";
+            duck_txt = "Ducking: -35 dB Active";
             duck_col = 0xE5C07BU;
           } else if (lifecycle_state == "tts_spoken") {
             ann_db = 0;
             if (!id(g_cast_gated)) { change_media = true; media_db = 35; media_dur_ms = 200U; }
-            duck_txt = "Ducking: -35 dB (TTS)";
+            duck_txt = "Ducking: -35 dB TTS";
             duck_col = 0xE5C07BU;
           } else if (lifecycle_state == "action_silent") {
             if (id(g_cast_gated)) {
@@ -977,7 +977,7 @@ script:
             } else {
               change_media = true; media_db = 0; media_dur_ms = 250U;
             }
-            duck_txt = "Ducking: 0 dB (Normal)";
+            duck_txt = "Ducking: 0 dB";
           } else {
             return;
           }
@@ -1040,7 +1040,7 @@ script:
               - not: voice_assistant.is_running
               - micro_wake_word.is_running
           then:
-            - lambda: 'argus::set_label(id(lbl_va_status), "State: Ready (Idle)", 0x988EB2U);'
+            - lambda: 'argus::set_label(id(lbl_va_status), "State: Ready", 0x988EB2U);'
 
   - id: script_va_reset_idle_labels
     mode: restart
@@ -1190,25 +1190,25 @@ script:
                   char m_buf[160];
                   if (is_playing) {
                     if (!title.empty() && !artist.empty() && !album.empty()) {
-                      snprintf(m_buf, sizeof(m_buf), "Playing: %s - %s (%s) [Vol: %ld%%]",
+                      snprintf(m_buf, sizeof(m_buf), "Playing: %s - %s - %s  Vol %ld%%",
                                artist.c_str(), title.c_str(), album.c_str(), static_cast<long>(vol_pct));
                     } else if (!title.empty() && !artist.empty()) {
-                      snprintf(m_buf, sizeof(m_buf), "Playing: %s - %s [Vol: %ld%%]",
+                      snprintf(m_buf, sizeof(m_buf), "Playing: %s - %s  Vol %ld%%",
                                artist.c_str(), title.c_str(), static_cast<long>(vol_pct));
                     } else if (!title.empty()) {
-                      snprintf(m_buf, sizeof(m_buf), "Playing: %s [Vol: %ld%%]", title.c_str(), static_cast<long>(vol_pct));
+                      snprintf(m_buf, sizeof(m_buf), "Playing: %s  Vol %ld%%", title.c_str(), static_cast<long>(vol_pct));
                     } else {
-                      snprintf(m_buf, sizeof(m_buf), "Media: Streaming Audio [Vol: %ld%%]", static_cast<long>(vol_pct));
+                      snprintf(m_buf, sizeof(m_buf), "Media: Streaming Audio  Vol %ld%%", static_cast<long>(vol_pct));
                     }
                   } else if (is_paused) {
-                    if (!title.empty()) snprintf(m_buf, sizeof(m_buf), "Media: Paused - %s [Vol: %ld%%]", title.c_str(), static_cast<long>(vol_pct));
-                    else snprintf(m_buf, sizeof(m_buf), "Media: Paused [Vol: %ld%%]", static_cast<long>(vol_pct));
+                    if (!title.empty()) snprintf(m_buf, sizeof(m_buf), "Media: Paused - %s  Vol %ld%%", title.c_str(), static_cast<long>(vol_pct));
+                    else snprintf(m_buf, sizeof(m_buf), "Media: Paused  Vol %ld%%", static_cast<long>(vol_pct));
                   } else if (local_st == esphome::media_player::MEDIA_PLAYER_STATE_ANNOUNCING) {
                     snprintf(m_buf, sizeof(m_buf), "Media: Voice Announcement");
                   } else if (has_external_source) {
-                    snprintf(m_buf, sizeof(m_buf), "Media: Connected (%s | Vol %ld%%)", src.c_str(), static_cast<long>(vol_pct));
+                    snprintf(m_buf, sizeof(m_buf), "Media: Connected %s  Vol %ld%%", src.c_str(), static_cast<long>(vol_pct));
                   } else {
-                    snprintf(m_buf, sizeof(m_buf), "Media: Idle (Vol %ld%%)", static_cast<long>(vol_pct));
+                    snprintf(m_buf, sizeof(m_buf), "Media: Idle  Vol %ld%%", static_cast<long>(vol_pct));
                   }
                   argus::set_label(id(lbl_media_status), m_buf, play_hex);
                   argus::set_marquee(id(lbl_media_status), is_playing && cur_hud, LV_LABEL_LONG_MODE_DOTS);

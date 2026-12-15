@@ -293,18 +293,18 @@ static inline float lux_to_brightness(float lux, uint8_t fail_count) {
 // refresh all write them, so the text comes from here only.
 static inline void set_hud_lux_label(lv_obj_t *obj, float lux, bool fault) {
   if (fault) {
-    set_text_if_changed(obj, "Ambient: --.- lx (Fault)");
+    set_text_if_changed(obj, "Ambient: --.- lx Fault");
     return;
   }
   char buf[48];
-  std::snprintf(buf, sizeof(buf), "Ambient: %.1f lx (Smoothed)", lux);
+  std::snprintf(buf, sizeof(buf), "Ambient: %.1f lx", lux);
   set_text_if_changed(obj, buf);
 }
 
 static inline void set_hud_backlight_label(lv_obj_t *obj, float brightness, bool auto_mode, float lux) {
   char buf[48];
-  std::snprintf(buf, sizeof(buf), "Backlight: %.0f%% (%s)%s", brightness * 100.0f,
-                auto_mode ? "Auto" : "Manual", (lux < kNightLux) ? " [Night]" : "");
+  std::snprintf(buf, sizeof(buf), "Backlight: %.0f%% %s%s", brightness * 100.0f,
+                auto_mode ? "Auto" : "Manual", (lux < kNightLux) ? " Night" : "");
   set_text_if_changed(obj, buf);
 }
 
@@ -387,10 +387,10 @@ static inline std::string wifi_disc_text(int reason, unsigned long count) {
   };
   for (const auto &entry : kDiscLabels) {
     if (entry.code == reason) {
-      return esphome::str_sprintf("Err: %s (#%d x%lu)", entry.label, reason, count);
+      return esphome::str_sprintf("Err: %s #%d x%lu", entry.label, reason, count);
     }
   }
-  return esphome::str_sprintf("Err: WiFi #%d (x%lu)", reason, count);
+  return esphome::str_sprintf("Err: WiFi #%d x%lu", reason, count);
 }
 
 static inline bool is_media_busy(esphome::media_player::MediaPlayerState st) {
@@ -444,12 +444,80 @@ static inline void set_hud_voice_mode_label(lv_obj_t *obj, const std::string &mo
 
 static inline void set_hud_wake_label(lv_obj_t *obj, bool enabled, float cutoff) {
   if (!enabled) {
-    set_label(obj, "Wake Word: Disabled (Muted)", 0x988EB2U);
+    set_label(obj, "Wake Word: Muted", 0x988EB2U);
     return;
   }
   char buf[40];
-  std::snprintf(buf, sizeof(buf), "Wake Word: Okay Nabu (%.2f)", cutoff);
+  std::snprintf(buf, sizeof(buf), "Wake Word: Okay Nabu %.2f", cutoff);
   set_label(obj, buf, 0xEDE9F8U);
+}
+
+static inline bool parse_ha_rgb(const std::string &text, uint32_t &out_hex) {
+  if (text.empty() || text == "None" || text == "unknown" || text == "unavailable") return false;
+  int r = 0, g = 0, b = 0;
+  if (std::sscanf(text.c_str(), " ( %d , %d , %d )", &r, &g, &b) != 3 &&
+      std::sscanf(text.c_str(), " [ %d , %d , %d ]", &r, &g, &b) != 3) {
+    return false;
+  }
+  const uint32_t ur = static_cast<uint32_t>(std::clamp(r, 0, 255));
+  const uint32_t ug = static_cast<uint32_t>(std::clamp(g, 0, 255));
+  const uint32_t ub = static_cast<uint32_t>(std::clamp(b, 0, 255));
+  out_hex = (ur << 16) | (ug << 8) | ub;
+  return true;
+}
+
+static inline int kelvin_to_warmth(float kelvin) {
+  return std::clamp(static_cast<int>(roundf((kelvin - 2200.0f) / 48.0f)), 0, 100);
+}
+
+static inline void style_room_color_swatch(lv_obj_t *btn, lv_obj_t *icon, lv_obj_t *slider,
+                                           bool on, bool has_rgb, uint32_t rgb) {
+  if (on) {
+    const uint32_t accent = has_rgb ? rgb : 0x8E7CC3U;
+    if (icon != nullptr) lv_obj_set_style_text_color(icon, lv_color_hex(has_rgb ? rgb : 0xFFFFFFU), LV_PART_MAIN);
+    if (btn != nullptr) {
+      lv_obj_set_style_border_color(btn, lv_color_hex(accent), LV_PART_MAIN);
+      lv_obj_set_style_border_opa(btn, LV_OPA_100, LV_PART_MAIN);
+    }
+    if (slider != nullptr) lv_obj_set_style_bg_color(slider, lv_color_hex(accent), LV_PART_INDICATOR);
+  } else {
+    if (icon != nullptr) lv_obj_set_style_text_color(icon, lv_color_hex(0x7C8294U), LV_PART_MAIN);
+    if (btn != nullptr) {
+      lv_obj_set_style_border_color(btn, lv_color_hex(0xFFFFFFU), LV_PART_MAIN);
+      lv_obj_set_style_border_opa(btn, LV_OPA_40, LV_PART_MAIN);
+    }
+    if (slider != nullptr) lv_obj_set_style_bg_color(slider, lv_color_hex(0x52576AU), LV_PART_INDICATOR);
+  }
+}
+
+static inline void highlight_color_presets(lv_obj_t *const btns[7], bool on, bool has_rgb, uint32_t rgb) {
+  static constexpr uint32_t kPresets[7] = {
+    0xFFE600U, 0xFF1E1EU, 0xFF69B4U, 0xA020F0U, 0x0096FFU, 0x00E664U, 0xFFFFFFU
+  };
+  int best_idx = -1;
+  if (on && has_rgb) {
+    const int r = static_cast<int>((rgb >> 16) & 0xFFU);
+    const int g = static_cast<int>((rgb >> 8) & 0xFFU);
+    const int b = static_cast<int>(rgb & 0xFFU);
+    int best_diff = 61;
+    for (int i = 0; i < 7; ++i) {
+      const int pr = static_cast<int>((kPresets[i] >> 16) & 0xFFU);
+      const int pg = static_cast<int>((kPresets[i] >> 8) & 0xFFU);
+      const int pb = static_cast<int>(kPresets[i] & 0xFFU);
+      const int diff = std::abs(r - pr) + std::abs(g - pg) + std::abs(b - pb);
+      if (diff < best_diff) {
+        best_diff = diff;
+        best_idx = i;
+      }
+    }
+  }
+  for (int i = 0; i < 7; ++i) {
+    if (btns[i] == nullptr) continue;
+    const bool active = (i == best_idx);
+    lv_obj_set_style_border_width(btns[i], active ? 4 : 2, LV_PART_MAIN);
+    lv_obj_set_style_border_color(btns[i], lv_color_hex(active ? 0xFFFFFFU : 0x52576AU), LV_PART_MAIN);
+    lv_obj_set_style_border_opa(btns[i], active ? LV_OPA_100 : LV_OPA_80, LV_PART_MAIN);
+  }
 }
 
 }  // namespace argus

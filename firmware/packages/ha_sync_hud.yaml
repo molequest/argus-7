@@ -51,6 +51,54 @@ sensor:
     on_value:
       - script.execute: { id: sync_room_brightness, room: 6, bri: !lambda "return x;" }
 
+  - platform: homeassistant
+    id: ha_light_room1_kelvin
+    entity_id: ${room_1_light}
+    attribute: color_temp_kelvin
+    internal: true
+    on_value:
+      - script.execute: { id: sync_room_warmth, room: 1, kelvin: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_room2_kelvin
+    entity_id: ${room_2_light}
+    attribute: color_temp_kelvin
+    internal: true
+    on_value:
+      - script.execute: { id: sync_room_warmth, room: 2, kelvin: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_room3_kelvin
+    entity_id: ${room_3_light}
+    attribute: color_temp_kelvin
+    internal: true
+    on_value:
+      - script.execute: { id: sync_room_warmth, room: 3, kelvin: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_room4_kelvin
+    entity_id: ${room_4_light}
+    attribute: color_temp_kelvin
+    internal: true
+    on_value:
+      - script.execute: { id: sync_room_warmth, room: 4, kelvin: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_room5_kelvin
+    entity_id: ${room_5_light}
+    attribute: color_temp_kelvin
+    internal: true
+    on_value:
+      - script.execute: { id: sync_room_warmth, room: 5, kelvin: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_room6_kelvin
+    entity_id: ${room_6_light}
+    attribute: color_temp_kelvin
+    internal: true
+    on_value:
+      - script.execute: { id: sync_room_warmth, room: 6, kelvin: !lambda "return x;" }
+
   - platform: internal_temperature
     name: "Processor Temperature"
     id: esp32_die_temp
@@ -391,6 +439,54 @@ text_sensor:
     internal: true
     on_value: *refresh_temp
 
+  - platform: homeassistant
+    id: ha_light_room1_rgb
+    entity_id: ${room_1_light}
+    attribute: rgb_color
+    internal: true
+    on_value:
+      - script.execute: { id: sync_room_color, room: 1, rgb: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_room2_rgb
+    entity_id: ${room_2_light}
+    attribute: rgb_color
+    internal: true
+    on_value:
+      - script.execute: { id: sync_room_color, room: 2, rgb: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_room3_rgb
+    entity_id: ${room_3_light}
+    attribute: rgb_color
+    internal: true
+    on_value:
+      - script.execute: { id: sync_room_color, room: 3, rgb: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_room4_rgb
+    entity_id: ${room_4_light}
+    attribute: rgb_color
+    internal: true
+    on_value:
+      - script.execute: { id: sync_room_color, room: 4, rgb: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_room5_rgb
+    entity_id: ${room_5_light}
+    attribute: rgb_color
+    internal: true
+    on_value:
+      - script.execute: { id: sync_room_color, room: 5, rgb: !lambda "return x;" }
+
+  - platform: homeassistant
+    id: ha_light_room6_rgb
+    entity_id: ${room_6_light}
+    attribute: rgb_color
+    internal: true
+    on_value:
+      - script.execute: { id: sync_room_color, room: 6, rgb: !lambda "return x;" }
+
   # Thermostat mode (the entity state), what it is doing now, and its preset
   - platform: homeassistant
     id: ha_climate_mode
@@ -554,8 +650,8 @@ script:
                 const bool radar_up = id(g_radar_online);
                 const bool occupied = id(radar_occ).state;
                 const bool close = id(radar_close_interaction).state;
-                const std::string occ_str = !radar_up ? "Presence: OFFLINE (FAULT)"
-                    : (!occupied ? "Presence: CLEAR" : (close ? "Presence: DETECTED [INTERACT]" : "Presence: DETECTED [FAR]"));
+                const std::string occ_str = !radar_up ? "Presence: OFFLINE"
+                    : (!occupied ? "Presence: CLEAR" : (close ? "Presence: DETECTED CLOSE" : "Presence: DETECTED FAR"));
                 const uint32_t occ_col = !radar_up ? 0xEF4444U : (close ? 0xC4B5FDU : (occupied ? 0x4ADE80U : 0xEF4444U));
                 argus::set_label_cached(id(lbl_occ), s_occ_txt, s_occ_hex, occ_str, occ_col);
 
@@ -566,13 +662,13 @@ script:
                   const int still_cnt = id(radar_still_target_count).has_state() ? std::clamp(static_cast<int>(id(radar_still_target_count).state), 0, 3) : 0;
                   const int mov_cnt = id(radar_moving_target_count).has_state() ? std::clamp(static_cast<int>(id(radar_moving_target_count).state), 0, 3) : 0;
                   argus::set_text_cached(id(lbl_radar_targets), s_tgt_txt,
-                      str_sprintf("Targets: %d (Mov: %d, Still: %d)", cnt, mov_cnt, still_cnt));
+                      str_sprintf("Targets: %d  Mov %d  Still %d", cnt, mov_cnt, still_cnt));
                 }
 
                 auto fmt_tgt = [radar_up](int idx, esphome::sensor::Sensor *dist, esphome::sensor::Sensor *sx,
                                           esphome::sensor::Sensor *sy, esphome::sensor::Sensor *sp) -> std::string {
                   if (!radar_up) return str_sprintf("T%d: NO SIGNAL", idx);
-                  if (!dist->has_state() || std::isnan(dist->state) || dist->state <= 0.0f) return str_sprintf("T%d: -- (Inactive)", idx);
+                  if (!dist->has_state() || std::isnan(dist->state) || dist->state <= 0.0f) return str_sprintf("T%d: --", idx);
                   return str_sprintf("T%d: %.2fm | X:%+.0f Y:%.0f | %+.0fmm/s", idx, dist->state / 1000.0f,
                       sx->has_state() ? sx->state : 0.0f, sy->has_state() ? sy->state : 0.0f, sp->has_state() ? sp->state : 0.0f);
                 };
@@ -591,7 +687,7 @@ script:
                 argus::set_text_cached(id(lbl_opt_raw), s_opt_txt, str_sprintf("Vis: %.0f | IR: %.0f | Full: %.0f",
                     opt_val(id(tsl2591_visible)), opt_val(id(tsl2591_ir)), opt_val(id(tsl2591_full))));
                 const float gain = (id(tsl2591_gain).has_state() && !std::isnan(id(tsl2591_gain).state)) ? id(tsl2591_gain).state : 25.0f;
-                argus::set_text_cached(id(lbl_opt_gain), s_gain_txt, str_sprintf("Gain: %.0fX (Fixed) | Tint: 100ms", gain));
+                argus::set_text_cached(id(lbl_opt_gain), s_gain_txt, str_sprintf("Gain: %.0fX  Tint: 100ms", gain));
 
                 argus::set_hud_backlight_label(id(lbl_bl), id(display_backlight).current_values.get_brightness(),
                                                id(sw_auto_brightness).state, id(g_smoothed_lux));
@@ -618,11 +714,11 @@ script:
                 uint32_t wifi_hex = 0xEDE9F8U;
                 if (assoc_ssid[0] != '\0' && net.rssi != esphome::wifi::WIFI_RSSI_DISCONNECTED) {
                   wifi_text = has_ip
-                      ? str_sprintf("WiFi: %s (%d dBm)", assoc_ssid, static_cast<int>(net.rssi))
-                      : str_sprintf("WiFi: %s (%d dBm) [L2]", assoc_ssid, static_cast<int>(net.rssi));
+                      ? str_sprintf("WiFi: %s %d dBm", assoc_ssid, static_cast<int>(net.rssi))
+                      : str_sprintf("WiFi: %s %d dBm L2", assoc_ssid, static_cast<int>(net.rssi));
                   if (!has_ip) wifi_hex = 0xE5C07BU;
                 } else if (!state_ssid.empty() && id(wifi_rssi).has_state() && has_ip) {
-                  wifi_text = str_sprintf("WiFi: %s (%.0f dBm)", state_ssid.c_str(), id(wifi_rssi).state);
+                  wifi_text = str_sprintf("WiFi: %s %.0f dBm", state_ssid.c_str(), id(wifi_rssi).state);
                 } else if (!net.target_ssid.empty()) {
                   wifi_text = str_sprintf("WiFi: Try %s", net.target_ssid.c_str());
                   wifi_hex = 0xE5C07BU;
@@ -639,13 +735,13 @@ script:
                 if (has_ip) {
                   ip_text = str_sprintf("IP: %s", net.ip.c_str());
                 } else if (!net.live_ssid.empty()) {
-                  ip_text = "IP: 0.0.0.0 (DHCP...)";
+                  ip_text = "IP: 0.0.0.0 DHCP...";
                   ip_hex = 0xE5C07BU;
                 } else if (disc_reason != 0) {
                   ip_hex = 0xEF4444U;
                   ip_text = argus::wifi_disc_text(disc_reason, disc_count);
                 } else {
-                  ip_text = "IP: 0.0.0.0 (Scanning...)";
+                  ip_text = "IP: 0.0.0.0 Scanning...";
                   ip_hex = 0xE5C07BU;
                 }
 

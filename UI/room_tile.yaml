@@ -56,6 +56,7 @@ obj:
               room: ${room}
         widgets:
           - label:
+              id: room${room}_more_icon
               align: CENTER
               text: "\U000F03D8"
               text_font: mdi_icons_30

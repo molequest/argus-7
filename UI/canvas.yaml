@@ -27,6 +27,7 @@ on_load:
   - script.execute: script_refresh_settings_ui
   - script.execute: script_refresh_wifi_ui
   - script.execute: script_refresh_climate_status
+  - script.execute: sync_all_lights_ui
   - script.execute: update_media_display
 widgets:
   - tabview:
@@ -42,6 +43,7 @@ widgets:
         - lambda: "lv_obj_set_hidden(id(lightDetailBackdrop), true);"
         - script.execute: script_refresh_wifi_ui
         - script.execute: script_refresh_settings_ui
+        - script.execute: sync_all_lights_ui
       tab_style:
         bg_color: 0x65578A
         text_color: 0xC4B5FD
@@ -725,13 +727,14 @@ widgets:
           scrollable: false
           scrollbar_mode: "OFF"
           widgets:
+            # Left card: Room Climate
             - obj:
-                id: climateMainCard
+                id: climateRoomCard
                 scrollable: false
                 scrollbar_mode: "OFF"
                 x: 0
                 y: 0
-                width: 774
+                width: 204
                 height: 408
                 bg_color: 0x2A2C34
                 bg_opa: 100%
@@ -741,11 +744,10 @@ widgets:
                 radius: 13
                 pad_all: 0
                 widgets:
-                  # Left column: compact Room Climate
                   - label:
                       x: 0
-                      y: 16
-                      width: 200
+                      y: 14
+                      width: 204
                       height: 20
                       text: "ROOM"
                       text_color: 0xFFFFFF
@@ -753,8 +755,8 @@ widgets:
                       text_font: comfortaa_15
                   - arc:
                       id: actTempArc_1
-                      x: 37
-                      y: 50
+                      x: 39
+                      y: 48
                       width: 126
                       height: 126
                       value: 50
@@ -776,8 +778,8 @@ widgets:
                         pad_all: 5
                   - label:
                       id: actTempDisplayLabel_1
-                      x: 50
-                      y: 94
+                      x: 52
+                      y: 92
                       width: 100
                       height: 34
                       text: "--°"
@@ -786,8 +788,8 @@ widgets:
                       text_font: comfortaa_25
                   - label:
                       id: actTempLabel_1
-                      x: 20
-                      y: 182
+                      x: 22
+                      y: 180
                       width: 160
                       height: 18
                       text: "TEMP"
@@ -796,8 +798,8 @@ widgets:
                       text_font: comfortaa_15
                   - arc:
                       id: humidityArc_1
-                      x: 37
-                      y: 222
+                      x: 39
+                      y: 220
                       width: 126
                       height: 126
                       value: 50
@@ -819,8 +821,8 @@ widgets:
                         pad_all: 5
                   - label:
                       id: humidityDisplayLabel_1
-                      x: 50
-                      y: 266
+                      x: 52
+                      y: 264
                       width: 100
                       height: 34
                       text: "--%"
@@ -829,25 +831,31 @@ widgets:
                       text_font: comfortaa_25
                   - label:
                       id: humidityLabel_1
-                      x: 20
-                      y: 354
+                      x: 22
+                      y: 352
                       width: 160
                       height: 18
                       text: "HUMIDITY"
                       text_color: 0xA1A7B8
                       text_align: CENTER
                       text_font: comfortaa_15
-                  # Vertical divider
-                  - obj:
-                      x: 200
-                      y: 24
-                      width: 1
-                      height: 360
-                      bg_color: 0x3A3E4B
-                      bg_opa: 100%
-                      border_width: 0
-                      pad_all: 0
-                  # Right section: expanded House Thermostat
+            # Right card: House Thermostat
+            - obj:
+                id: climateThermostatCard
+                scrollable: false
+                scrollbar_mode: "OFF"
+                x: 218
+                y: 0
+                width: 556
+                height: 408
+                bg_color: 0x2A2C34
+                bg_opa: 100%
+                border_width: 2
+                border_color: 0xFFFFFF
+                border_opa: 60%
+                radius: 13
+                pad_all: 0
+                widgets:
                   # Thermostat dial. Dragging only changes the number. Lifting the finger sends the target.
                   - arc:
                       id: temperatureArc_1
@@ -860,8 +868,8 @@ widgets:
                         - script.execute:
                             id: script_climate_set_target
                             disp_val: !lambda "return lv_arc_get_value(id(temperatureArc_1));"
-                      x: 238
-                      y: 69
+                      x: 38
+                      y: 24
                       width: 270
                       height: 270
                       value: 50
@@ -883,8 +891,8 @@ widgets:
                         pad_all: 8
                   - label:
                       id: temperatureDisplayLabel_1
-                      x: 283
-                      y: 143
+                      x: 83
+                      y: 98
                       width: 180
                       text: "--°"
                       text_color: 0xFFFFFF
@@ -892,8 +900,8 @@ widgets:
                       text_font: comfortaa_80
                   - label:
                       id: climateStatusLabel
-                      x: 298
-                      y: 237
+                      x: 98
+                      y: 192
                       width: 150
                       height: 20
                       text: "--"
@@ -906,8 +914,8 @@ widgets:
                         - script.execute:
                             id: script_climate_set_target
                             disp_val: !lambda "return lv_arc_get_value(id(temperatureArc_1)) - 1;"
-                      x: 314
-                      y: 281
+                      x: 114
+                      y: 236
                       width: 52
                       height: 52
                       bg_color: 0x8E7CC3
@@ -927,8 +935,8 @@ widgets:
                         - script.execute:
                             id: script_climate_set_target
                             disp_val: !lambda "return lv_arc_get_value(id(temperatureArc_1)) + 1;"
-                      x: 380
-                      y: 281
+                      x: 180
+                      y: 236
                       width: 52
                       height: 52
                       bg_color: 0x8E7CC3
@@ -942,11 +950,91 @@ widgets:
                             text: "+"
                             text_color: 0xFFFFFF
                             clickable: false
+                  # Quick-target presets (67 F, 70 F, 72 F)
+                  - button:
+                      id: climatePreset1Button
+                      on_click:
+                        - script.execute:
+                            id: script_climate_set_target
+                            disp_val: !lambda 'return (id(sel_temp_unit).current_option() == "Fahrenheit (°F)") ? 67 : static_cast<int>(roundf((67.0f - 32.0f) / 1.8f));'
+                      x: 23
+                      y: 326
+                      width: 92
+                      height: 48
+                      bg_color: 0x1E1F24
+                      border_width: 2
+                      border_color: 0x7C8294
+                      border_opa: 100%
+                      radius: 10
+                      text_font: comfortaa_20b
+                      widgets:
+                        - label:
+                            id: climatePreset1Label
+                            align: CENTER
+                            text: "67°"
+                            text_color: 0xFFFFFF
+                            clickable: false
+                  - button:
+                      id: climatePreset2Button
+                      on_click:
+                        - script.execute:
+                            id: script_climate_set_target
+                            disp_val: !lambda 'return (id(sel_temp_unit).current_option() == "Fahrenheit (°F)") ? 70 : static_cast<int>(roundf((70.0f - 32.0f) / 1.8f));'
+                      x: 127
+                      y: 326
+                      width: 92
+                      height: 48
+                      bg_color: 0x1E1F24
+                      border_width: 2
+                      border_color: 0x7C8294
+                      border_opa: 100%
+                      radius: 10
+                      text_font: comfortaa_20b
+                      widgets:
+                        - label:
+                            id: climatePreset2Label
+                            align: CENTER
+                            text: "70°"
+                            text_color: 0xFFFFFF
+                            clickable: false
+                  - button:
+                      id: climatePreset3Button
+                      on_click:
+                        - script.execute:
+                            id: script_climate_set_target
+                            disp_val: !lambda 'return (id(sel_temp_unit).current_option() == "Fahrenheit (°F)") ? 72 : static_cast<int>(roundf((72.0f - 32.0f) / 1.8f));'
+                      x: 231
+                      y: 326
+                      width: 92
+                      height: 48
+                      bg_color: 0x1E1F24
+                      border_width: 2
+                      border_color: 0x7C8294
+                      border_opa: 100%
+                      radius: 10
+                      text_font: comfortaa_20b
+                      widgets:
+                        - label:
+                            id: climatePreset3Label
+                            align: CENTER
+                            text: "72°"
+                            text_color: 0xFFFFFF
+                            clickable: false
+                  # Vertical divider
+                  - obj:
+                      x: 346
+                      y: 28
+                      width: 1
+                      height: 352
+                      bg_color: 0x3A3E4B
+                      bg_opa: 100%
+                      border_width: 0
+                      pad_all: 0
                   # Right control rail
                   - label:
-                      x: 554
-                      y: 78
-                      width: 180
+                      x: 368
+                      y: 66
+                      width: 168
                       height: 18
                       text: "HOUSE"
                       text_color: 0xA1A7B8
@@ -954,9 +1042,9 @@ widgets:
                       text_font: comfortaa_15
                   - label:
                       id: climateHouseTempLabel
-                      x: 554
-                      y: 102
-                      width: 180
+                      x: 368
+                      y: 92
+                      width: 168
                       height: 46
                       text: "--°"
                       text_color: 0xFFFFFF
@@ -967,8 +1055,8 @@ widgets:
                       id: climateModeButton
                       on_click:
                         - script.execute: script_climate_toggle_mode
-                      x: 560
-                      y: 188
+                      x: 368
+                      y: 184
                       width: 168
                       height: 52
                       bg_color: 0x1E1F24
@@ -988,8 +1076,8 @@ widgets:
                       id: climateEcoButton
                       on_click:
                         - script.execute: script_climate_toggle_eco
-                      x: 560
-                      y: 256
+                      x: 368
+                      y: 252
                       width: 168
                       height: 52
                       bg_color: 0x1E1F24
