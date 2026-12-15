@@ -2,11 +2,11 @@
 
 Argus-7 is a local voice and smart-home terminal for the Elecrow CrowPanel Advance 7.0" (ESP32-S3). It runs ESPHome and LVGL 9, connects to Home Assistant, and uses no cloud service.
 
-- **Voice**: the panel listens for the `okay_nabu` wake word. Home Assistant Assist does speech recognition and intents.
-- **Local commands**: example sentences control lights in up to three rooms at once, music playback and volume, weather, and the panel's own pages. They run without an LLM.
-- **Touch dashboard**: pages for home, lights, climate and settings, plus a diagnostics page. The climate page controls the thermostat: target, mode and eco preset.
-- **Presence**: a 24 GHz mmWave radar turns the screen on and off.
-- **Music**: plays from Music Assistant through the internal speaker. Music Assistant applies a filter and EQ for the speaker cavity.
+- **Voice**: listens for `okay_nabu` or a bottom-bar push-to-talk button, ducks media by `-35 dB` during voice turns, and uses Home Assistant Assist for speech recognition and intents.
+- **Local commands**: example sentences control lights in up to three rooms at once, the thermostat, music playback and volume, weather, and the panel's own pages without an LLM.
+- **Touch dashboard**: four tabs (`HOME`, `LIGHTS`, `CLIMATE`, `SETTINGS`) in a dark charcoal and lavender theme with a unified bottom dock (clock, tabs, push-to-talk button, and battery status), plus a purple terminal `DIAGNOSTICS` page with six telemetry cards.
+- **Presence**: a 24 GHz mmWave radar wakes and sleeps the screen, and a TSL2591 ambient light sensor drives automatic backlight control.
+- **Music**: plays from Music Assistant through the internal 3 W 8 ohm cavity speaker with `128x128` album art, playback controls, a volume slider, CJK/Cyrillic/Vietnamese track labels, and cavity high-pass/EQ applied in Music Assistant.
 
 ## Hardware
 

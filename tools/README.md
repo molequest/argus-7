@@ -38,7 +38,7 @@ It reads the pages `UI/canvas.yaml` and `UI/hud.yaml`, and each file that they i
 
 - a widget that goes past its parent or the 800x480 screen
 - a widget ID that is used twice
-- a font that is not defined
+- a font that is not defined, or a font in `UI/fonts.yaml` that no widget uses
 - a button, dropdown or switch that is less than 36 px on a side
 - text with characters that its font does not hold, in YAML or in a lambda that writes a label
 - static label text that is wider than its label
