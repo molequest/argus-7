@@ -10,9 +10,10 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
+from typing import Any
 
 # CI and this repo do not install the PyYAML type stubs
 import yaml  # type: ignore[import-untyped, unused-ignore]
@@ -26,14 +27,14 @@ MIN_TOUCH_PX: int = 36
 TOUCH_TYPES: frozenset[str] = frozenset({"button", "dropdown", "switch"})
 # Labels with these long modes shorten or scroll their text on purpose, so their width is not checked
 SHORTENING_MODES: frozenset[str] = frozenset({"DOT", "SCROLL", "SCROLL_CIRCULAR"})
-PAGE_FILES: Tuple[str, ...] = ("UI/canvas.yaml", "UI/hud.yaml")
+PAGE_FILES: tuple[str, ...] = ("UI/canvas.yaml", "UI/hud.yaml")
 WIDGET_TYPES: frozenset[str] = frozenset({
     "arc", "bar", "button", "buttonmatrix", "checkbox", "dropdown", "image", "label", "led",
     "line", "obj", "roller", "slider", "spinner", "switch", "tabview", "textarea",
 })
 # ESPHome's glyph list for a font that names no glyphs and no glyphsets
 DEFAULT_GLYPHS: str = ' !"%()+=,-.:/?0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz°'
-LABEL_CALLS: Tuple[str, ...] = (
+LABEL_CALLS: tuple[str, ...] = (
     "lv_label_set_text", "lv_label_set_text_fmt", "argus::set_label", "argus::set_text_cached",
     "argus::set_text_if_changed", "argus::set_label_cached",
 )
@@ -43,6 +44,19 @@ _RE_FORMAT = re.compile(r"%[-+ 0#]*\d*(?:\.\d+)?(?:l|ll|h|z)?[a-zA-Z]")
 _RE_SUBST = re.compile(r"\$\{[^}]+\}")
 _RE_HIDDEN_FLAG = re.compile(r"lv_obj_(?:add|clear|remove)_flag\([^;]*LV_OBJ_FLAG_HIDDEN")
 _RE_STANDBY = re.compile(r"standby", re.IGNORECASE)
+_RE_C_ESCAPE = re.compile(r'\\(U[0-9a-fA-F]{8}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|[\\"\'nrt])')
+_C_SIMPLE_ESCAPES: dict[str, str] = {"\\": "\\", '"': '"', "'": "'", "n": "\n", "r": "\r", "t": "\t"}
+
+
+def _unescape_c_literal(literal: str) -> str:
+    """Decode C string escapes (\\U, \\u, \\x, \\n, etc.) while keeping UTF-8 text intact."""
+    def _repl(match: re.Match[str]) -> str:
+        seq = match.group(1)
+        if seq[0] in ("U", "u", "x"):
+            return chr(int(seq[1:], 16))
+        return _C_SIMPLE_ESCAPES[seq]
+
+    return _RE_C_ESCAPE.sub(_repl, literal)
 
 
 @dataclass(frozen=True)
@@ -76,7 +90,7 @@ def load_yaml(path: Path) -> Any:
     return yaml.load(text, Loader=_Loader)
 
 
-def _include_target(node: Any, base_dir: Path) -> Optional[Tuple[Any, Path, str]]:
+def _include_target(node: Any, base_dir: Path) -> tuple[Any, Path, str] | None:
     """Load the file of an !include tag with its vars filled in. Return its data, folder, and a label."""
     if not isinstance(node, Tagged) or node.tag != "include":
         return None
@@ -94,7 +108,7 @@ def _include_target(node: Any, base_dir: Path) -> Optional[Tuple[Any, Path, str]
 class Report:
     """Collected problems, each with the file it came from."""
 
-    errors: List[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
 
     def add(self, path: str, message: str) -> None:
         """Record one problem."""
@@ -107,25 +121,25 @@ class Widget:
 
     kind: str
     wid: str
-    conf: Dict[str, Any]
-    font: Optional[str]
-    parent_size: Tuple[Optional[int], Optional[int]]
+    conf: dict[str, Any]
+    font: str | None
+    parent_size: tuple[int | None, int | None]
     path: str
 
 
-def _int_or_none(value: Any) -> Optional[int]:
+def _int_or_none(value: Any) -> int | None:
     """Return a plain pixel value, or None for percentages, sizes like SIZE_CONTENT, and lambdas."""
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-def _style_fonts(firmware_yaml: Path) -> Dict[str, str]:
+def _style_fonts(firmware_yaml: Path) -> dict[str, str]:
     """Map each LVGL style definition that sets a font to that font."""
     data = load_yaml(firmware_yaml)
     styles = (data.get("lvgl") or {}).get("style_definitions") or []
     return {s["id"]: s["text_font"] for s in styles if isinstance(s, dict) and "text_font" in s}
 
 
-def _widget_font(conf: Dict[str, Any], inherited: Optional[str], style_fonts: Dict[str, str]) -> Optional[str]:
+def _widget_font(conf: dict[str, Any], inherited: str | None, style_fonts: dict[str, str]) -> str | None:
     """Return the font a widget draws with: its own, then its styles, then its parent's."""
     font = conf.get("text_font")
     if isinstance(font, str):
@@ -138,8 +152,8 @@ def _widget_font(conf: Dict[str, Any], inherited: Optional[str], style_fonts: Di
 
 
 def iter_widgets(
-    node: Any, path: str, font: Optional[str], parent_size: Tuple[Optional[int], Optional[int]],
-    style_fonts: Dict[str, str], base_dir: Path,
+    node: Any, path: str, font: str | None, parent_size: tuple[int | None, int | None],
+    style_fonts: dict[str, str], base_dir: Path,
 ) -> Iterator[Widget]:
     """Walk a page tree, following !include tags, and yield every widget with its parent's size and font."""
     included = _include_target(node, base_dir)
@@ -172,18 +186,18 @@ def iter_widgets(
             )
 
 
-def font_glyphs(fonts_yaml: Path) -> Dict[str, Optional[Set[str]]]:
+def font_glyphs(fonts_yaml: Path) -> dict[str, set[str] | None]:
     """Map each font ID to its exact glyph set, or None when glyphsets or an include make it broad."""
-    result: Dict[str, Optional[Set[str]]] = {}
+    result: dict[str, set[str] | None] = {}
     for font in load_yaml(fonts_yaml) or []:
         if not isinstance(font, dict) or "id" not in font:
             continue
-        glyph_sources: List[Any] = [font.get("glyphs")]
+        glyph_sources: list[Any] = [font.get("glyphs")]
         glyph_sources += [extra.get("glyphs") for extra in font.get("extras") or [] if isinstance(extra, dict)]
         if font.get("glyphsets") or any(isinstance(g, Tagged) for g in glyph_sources):
             result[font["id"]] = None
             continue
-        chars: Set[str] = set()
+        chars: set[str] = set()
         for source in glyph_sources:
             for item in [source] if isinstance(source, str) else (source or []):
                 chars.update(str(item))
@@ -191,9 +205,9 @@ def font_glyphs(fonts_yaml: Path) -> Dict[str, Optional[Set[str]]]:
     return result
 
 
-def font_files(fonts_yaml: Path, font_dirs: List[Path]) -> Dict[str, Tuple[Path, int]]:
+def font_files(fonts_yaml: Path, font_dirs: list[Path]) -> dict[str, tuple[Path, int]]:
     """Map each font ID to its TTF file and pixel size, for the fonts whose file can be found."""
-    result: Dict[str, Tuple[Path, int]] = {}
+    result: dict[str, tuple[Path, int]] = {}
     for font in load_yaml(fonts_yaml) or []:
         if not isinstance(font, dict) or "id" not in font:
             continue
@@ -218,14 +232,14 @@ def font_files(fonts_yaml: Path, font_dirs: List[Path]) -> Dict[str, Tuple[Path,
     return result
 
 
-def check_text_width(widgets: List[Widget], files: Dict[str, Tuple[Path, int]], report: Report) -> int:
+def check_text_width(widgets: list[Widget], files: dict[str, tuple[Path, int]], report: Report) -> int:
     """Measure static label text against the label width with the real font. Return the number checked."""
     try:
         # Pillow is optional: the ESPHome image has it, a bare Python may not
         from PIL import ImageFont  # type: ignore[import-untyped, unused-ignore]
     except ImportError:
         return 0
-    cache: Dict[Tuple[Path, int], Any] = {}
+    cache: dict[tuple[Path, int], Any] = {}
     checked = 0
     for w in widgets:
         text, width = w.conf.get("text"), _int_or_none(w.conf.get("width"))
@@ -244,7 +258,7 @@ def check_text_width(widgets: List[Widget], files: Dict[str, Tuple[Path, int]], 
     return checked
 
 
-def _missing(text: str, glyphs: Set[str]) -> str:
+def _missing(text: str, glyphs: set[str]) -> str:
     """Return the characters of text that the glyph set lacks, in order and without repeats."""
     out = ""
     for ch in text:
@@ -253,20 +267,21 @@ def _missing(text: str, glyphs: Set[str]) -> str:
     return out
 
 
-def all_widgets(root: Path) -> List[Widget]:
+def all_widgets(root: Path) -> list[Widget]:
     """Return every widget on every page, with included files expanded."""
     style_fonts = _style_fonts(root / "firmware/argus-7.yaml")
-    widgets: List[Widget] = []
+    widgets: list[Widget] = []
     for rel in PAGE_FILES:
         page = load_yaml(root / rel)
         widgets += iter_widgets(page.get("widgets"), rel, None, (SCREEN_W, SCREEN_H), style_fonts, (root / rel).parent)
     return widgets
 
 
-def check_pages(root: Path, report: Report, widgets: List[Widget]) -> Dict[str, Widget]:
+def check_pages(root: Path, report: Report, widgets: list[Widget]) -> dict[str, Widget]:
     """Check bounds, IDs, fonts, touch sizes, static text glyphs, and wording. Return widgets by ID."""
     glyphs = font_glyphs(root / "UI/fonts.yaml")
-    by_id: Dict[str, Widget] = {}
+    by_id: dict[str, Widget] = {}
+    used_fonts: set[str] = set()
     for w in widgets:
         rel = w.path
         label = f"{w.kind} {w.wid}"
@@ -274,8 +289,10 @@ def check_pages(root: Path, report: Report, widgets: List[Widget]) -> Dict[str, 
             if w.wid in by_id:
                 report.add(rel, f"duplicate widget id {w.wid} (also in {by_id[w.wid].path})")
             by_id[w.wid] = w
-        if w.font is not None and not w.font.startswith("montserrat_") and w.font not in glyphs:
-            report.add(rel, f"{label} uses undefined font {w.font}")
+        if w.font is not None:
+            used_fonts.add(w.font)
+            if not w.font.startswith("montserrat_") and w.font not in glyphs:
+                report.add(rel, f"{label} uses undefined font {w.font}")
         x, y = _int_or_none(w.conf.get("x")), _int_or_none(w.conf.get("y"))
         width, height = _int_or_none(w.conf.get("width")), _int_or_none(w.conf.get("height"))
         pw, ph = w.parent_size
@@ -294,16 +311,18 @@ def check_pages(root: Path, report: Report, widgets: List[Widget]) -> Dict[str, 
             miss = _missing(_RE_SUBST.sub("", text), fset) if fset is not None else ""
             if miss:
                 report.add(rel, f"{label} text {text!r} has characters missing from {w.font}: {miss!r}")
+    for font_id in sorted(set(glyphs) - used_fonts):
+        report.add("UI/fonts.yaml", f"font {font_id} is not used by any widget")
     return by_id
 
 
-def _code_files(root: Path) -> List[Path]:
+def _code_files(root: Path) -> list[Path]:
     """Return the YAML files whose lambdas write to UI labels."""
     ui_files = [p for p in sorted((root / "UI").glob("*.yaml")) if p.name != "fonts.yaml"]
-    return ui_files + [root / "firmware/argus-7.yaml"] + sorted((root / "firmware/packages").glob("*.yaml"))
+    return [*ui_files, root / "firmware/argus-7.yaml", *sorted((root / "firmware/packages").glob("*.yaml"))]
 
 
-def check_code(root: Path, widgets: Dict[str, Widget], report: Report) -> None:
+def check_code(root: Path, widgets: dict[str, Widget], report: Report) -> None:
     """Check the text that lambdas write to labels, and banned LVGL flag calls."""
     glyphs = font_glyphs(root / "UI/fonts.yaml")
     for path in _code_files(root):
@@ -319,7 +338,7 @@ def check_code(root: Path, widgets: Dict[str, Widget], report: Report) -> None:
             target = widgets[match.group(1)]
             for literal in _RE_STRING.findall(match.group(2)):
                 text = _RE_SUBST.sub("", _RE_FORMAT.sub("", literal.replace("%%", "%")))
-                text = text.encode("utf-8").decode("unicode_escape").encode("latin-1").decode("utf-8")
+                text = _unescape_c_literal(text)
                 if _RE_STANDBY.search(text):
                     report.add(f"{rel}:{lineno}", f"{target.wid} gets {literal!r}: use Off or OFF, never Standby")
                 fset = glyphs.get(target.font or "")
@@ -328,7 +347,7 @@ def check_code(root: Path, widgets: Dict[str, Widget], report: Report) -> None:
                     report.add(f"{rel}:{lineno}", f"{target.wid} ({target.font}) gets {literal!r}, missing {miss!r}")
 
 
-def check_all(root: Path, font_dirs: Optional[List[Path]] = None) -> Tuple[Report, str]:
+def check_all(root: Path, font_dirs: list[Path] | None = None) -> tuple[Report, str]:
     """Run every UI check. Return the problems and a one-line summary."""
     report = Report()
     widgets = all_widgets(root)

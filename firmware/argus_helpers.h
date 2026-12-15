@@ -413,4 +413,43 @@ static inline void style_toggle_pair(lv_obj_t *active, lv_obj_t *inactive) {
   }
 }
 
+static inline bool set_checked(lv_obj_t *obj, bool checked) {
+  if (obj == nullptr || lv_obj_has_state(obj, LV_STATE_CHECKED) == checked) return false;
+  if (checked) lv_obj_add_state(obj, LV_STATE_CHECKED);
+  else lv_obj_clear_state(obj, LV_STATE_CHECKED);
+  return true;
+}
+
+static inline void set_i2s_pull(gpio_pull_mode_t mode) {
+  gpio_set_pull_mode(GPIO_NUM_4, mode);
+  gpio_set_pull_mode(GPIO_NUM_5, mode);
+  gpio_set_pull_mode(GPIO_NUM_6, mode);
+}
+
+static inline void media_playback_flags(esphome::media_player::MediaPlayerState local_st, const std::string &ha_st,
+                                        bool &is_playing, bool &is_paused) {
+  is_paused = (local_st == esphome::media_player::MEDIA_PLAYER_STATE_PAUSED) || (ha_st == "paused");
+  is_playing = !is_paused && ((local_st == esphome::media_player::MEDIA_PLAYER_STATE_PLAYING) || (ha_st == "playing"));
+}
+
+static inline void set_hud_voice_mode_label(lv_obj_t *obj, const std::string &mode) {
+  if (mode == "Chimes Only (Silent TTS)") {
+    set_label(obj, "Voice Response: Chimes Only", 0x988EB2U);
+  } else if (mode == "Always Speak (Full TTS)") {
+    set_label(obj, "Voice Response: Always Speak", 0x4ADE80U);
+  } else {
+    set_label(obj, "Voice Response: Smart", 0xC4B5FDU);
+  }
+}
+
+static inline void set_hud_wake_label(lv_obj_t *obj, bool enabled, float cutoff) {
+  if (!enabled) {
+    set_label(obj, "Wake Word: Disabled (Muted)", 0x988EB2U);
+    return;
+  }
+  char buf[40];
+  std::snprintf(buf, sizeof(buf), "Wake Word: Okay Nabu (%.2f)", cutoff);
+  set_label(obj, buf, 0xEDE9F8U);
+}
+
 }  // namespace argus

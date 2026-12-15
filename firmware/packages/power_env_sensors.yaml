@@ -50,15 +50,6 @@ sensor:
               id(g_hum_fail_count) = 0U;
             }
         - script.execute: script_refresh_temp_ui
-        - if:
-            condition:
-              light.is_on: display_backlight
-            then:
-              - lvgl.label.update:
-                  id: lbl_hum
-                  text: !lambda |-
-                    if (id(g_hum_fail_count) >= 3U || std::isnan(x)) return std::string("Humidity: --.-%");
-                    return str_sprintf("Humidity: %.1f%%", x);
 
   - platform: tsl2591
     name: "TSL2591"
@@ -470,8 +461,12 @@ select:
     initial_option: "Fahrenheit (°F)"
     optimistic: true
     restore_value: true
-    set_action:
-      - script.execute: script_refresh_temp_ui
+    on_value:
+      - if:
+          condition:
+            lambda: "return id(g_boot_completed);"
+          then:
+            - script.execute: script_refresh_temp_ui
 
 switch:
   - platform: template
@@ -493,6 +488,11 @@ switch:
                 id: display_backlight
                 transition_length: 150ms
                 brightness: !lambda "return id(g_auto_brightness_target);"
+      - if:
+          condition:
+            lambda: "return id(g_boot_completed);"
+          then:
+            - script.execute: script_refresh_settings_ui
     on_turn_off:
       - if:
           condition:
@@ -503,18 +503,11 @@ switch:
             - light.turn_on:
                 id: display_backlight
                 brightness: 100%
-
-  - platform: template
-    name: "Onboard Buzzer"
-    id: crowpanel_buzzer
-    icon: "mdi:volume-high"
-    internal: true
-    optimistic: true
-    restore_mode: ALWAYS_OFF
-    turn_on_action:
-      - lambda: "argus::stc8_write(id(bus_a), 246U);"
-    turn_off_action:
-      - lambda: "argus::stc8_write(id(bus_a), 247U);"
+      - if:
+          condition:
+            lambda: "return id(g_boot_completed);"
+          then:
+            - script.execute: script_refresh_settings_ui
 
   - platform: template
     name: "System Power"

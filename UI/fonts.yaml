@@ -1,14 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# UI and telemetry fonts (Inter, Comfortaa, Alfa Slab One, and CJK/Hangul glyphsets)
+# UI and telemetry fonts (Inter, Comfortaa, MDI icons, and CJK/Hangul glyphsets)
 - file: "gfonts://Inter@600"
   id: font_title
-  size: 20
-  ignore_missing_glyphs: true
-  glyphsets:
-    - GF_Latin_Core
-
-- file: "gfonts://Inter@600"
-  id: font_clock
   size: 20
 
 - file: "gfonts://Inter@600"
@@ -54,39 +47,15 @@
 
 # Home dashboard fonts
 - file: "gfonts://Comfortaa"
-  id: comfortaa_12
-  size: 12
-  bpp: 4
-  ignore_missing_glyphs: true
-  glyphsets: [GF_Latin_Core, GF_Latin_Plus]
-
-- file: "gfonts://Comfortaa"
-  id: comfortaa_13
-  size: 13
-  bpp: 2
-  ignore_missing_glyphs: true
-  glyphsets:
-    - GF_Latin_Core
-    - GF_Latin_Plus
-    - GF_Latin_Vietnamese
-    - GF_Cyrillic_Core
-    - GF_Cyrillic_Plus
-  extras: *cjk_extras
-
-- file: "gfonts://Comfortaa"
   id: comfortaa_15
   size: 15
   bpp: 4
   ignore_missing_glyphs: true
   glyphsets: [GF_Latin_Core, GF_Latin_Plus]
-  extras:
-    - file: "gfonts://Noto+Sans+Math"
-      glyphs:
-        - "▼"
 
 - file: "gfonts://Comfortaa"
-  id: comfortaa_17
-  size: 17
+  id: comfortaa_15_media
+  size: 15
   bpp: 2
   ignore_missing_glyphs: true
   glyphsets:
@@ -96,6 +65,13 @@
     - GF_Cyrillic_Core
     - GF_Cyrillic_Plus
   extras: *cjk_extras
+
+- file: "gfonts://Comfortaa"
+  id: comfortaa_17
+  size: 17
+  bpp: 4
+  ignore_missing_glyphs: true
+  glyphsets: [GF_Latin_Core, GF_Latin_Plus]
 
 - file: "gfonts://Comfortaa"
   id: comfortaa_19
@@ -114,15 +90,28 @@
   ignore_missing_glyphs: true
   glyphsets: [GF_Latin_Core, GF_Latin_Plus]
 
+- file:
+    type: gfonts
+    family: Comfortaa
+    weight: 700
+  id: comfortaa_20b_media
+  size: 20
+  bpp: 2
+  ignore_missing_glyphs: true
+  glyphsets:
+    - GF_Latin_Core
+    - GF_Latin_Plus
+    - GF_Latin_Vietnamese
+    - GF_Cyrillic_Core
+    - GF_Cyrillic_Plus
+  extras: *cjk_extras
+
 - file: "gfonts://Comfortaa"
   id: comfortaa_25
   size: 25
   bpp: 4
   ignore_missing_glyphs: true
-  glyphsets: [GF_Latin_Core, GF_Latin_Plus]
-  extras:
-    - file: "gfonts://Noto+Sans+Math"
-      glyphs: ["▸"]
+  glyphs: ["0123456789°FC%.-+ "]
 
 - file: "gfonts://Comfortaa"
   id: comfortaa_40
@@ -130,16 +119,6 @@
   bpp: 4
   ignore_missing_glyphs: true
   glyphs: ["0123456789°FC%.-+ "]
-
-- file: "gfonts://Comfortaa"
-  id: comfortaa_47
-  size: 47
-  bpp: 4
-  ignore_missing_glyphs: true
-  glyphs: ["0123456789°FC.-+ |"]
-  extras:
-    - file: "gfonts://Noto+Sans+Math"
-      glyphs: ["▸"]
 
 - file: "gfonts://Comfortaa"
   id: comfortaa_80

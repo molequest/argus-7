@@ -22,12 +22,6 @@ input_boolean:
   temp_unit_fahrenheit_voice_pe:
     name: "Voice PE Temp Unit Fahrenheit"
     icon: mdi:temperature-fahrenheit
-  temp_unit_fahrenheit_kitchen_satellite:
-    name: "Kitchen Satellite Temp Unit Fahrenheit"
-    icon: mdi:temperature-fahrenheit
-  temperature_unit_fahrenheit:
-    name: "Global Fallback Temp Unit Fahrenheit"
-    icon: mdi:temperature-fahrenheit
 
 intent_script:
   ArgusSwitchView:

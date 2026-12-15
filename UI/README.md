@@ -23,7 +23,7 @@ The display is 800x480 in its native orientation. GT911 touch is read every 16 m
   - **CLIMATE**: one card with three dials, showing room temperature and humidity on the left and the house thermostat on the right. See [Thermostat](#thermostat).
   - **SETTINGS**: four cards for Display & Units (temperature and time units, auto brightness, sleep delay), Audio & Voice (speaker and wake-word switches, voice reply mode), Network (Wi-Fi, address, signal, Home Assistant link), and System (off, restart, diagnostics).
 - A bottom tab bar holds the clock on the left, the four tabs in the center, and the push-to-talk microphone button and battery status on the right. The battery icon shows the charge level while discharging, a bolt inside the battery while charging, and a plug with "USB" when no cell is fitted.
-- **Diagnostics** (`page_hud`) opens from SETTINGS > DEBUG, or by voice ("show the debug screen").
+- **Diagnostics** (`page_hud`) opens from SETTINGS > DIAGNOSTICS, or by voice ("show the debug screen").
 
 Room names, entities and units come from substitutions in [`../firmware/user_config.yaml`](../firmware/user_config.yaml). Nothing in this folder holds a home value.
 
@@ -59,10 +59,10 @@ The HOME weather card shows an icon and a name for the condition, the outdoor te
 
 | Font | Use |
 | :--- | :--- |
-| Comfortaa 12 to 80 | Dashboard text and numbers |
+| Comfortaa 15 to 80 | Dashboard text and numbers |
 | Inter | Diagnostics page |
-| Material Design Icons 30 | Mute, music, battery and Wi-Fi icons |
-| Noto Sans JP, SC and KR | Japanese, Chinese and Korean song titles and artists. Added to Comfortaa 13 and 17 and to Inter 13 |
+| Material Design Icons 30 and 48 | Mute, music, battery, Wi-Fi, and weather icons |
+| Noto Sans JP, SC and KR | Japanese, Chinese and Korean song titles and artists. Added to Comfortaa 15 and 20 (media labels) and to Inter 13 |
 
 Most fonts use `ignore_missing_glyphs: true`. A character that the font does not hold draws as nothing, and the build gives no error. [`../tools/ui_check.py`](../tools/ui_check.py) finds these cases.
 
@@ -78,7 +78,7 @@ It reads both pages and follows each `!include`, so it also checks the six room 
 
 - each widget fits inside its parent and the 800x480 screen
 - widget IDs are unique across both pages
-- each font that a widget uses is defined
+- each font that a widget uses is defined, and every defined font is used
 - buttons, dropdowns and switches are at least 36 px on each side
 - static text, and text that lambdas write to labels, uses only characters that the font holds
 - static label text fits the label width, measured with the real font
