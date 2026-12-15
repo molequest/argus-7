@@ -21,7 +21,8 @@ import time
 import unicodedata
 import urllib.parse
 import urllib.request
-from typing import Any, Callable, Coroutine, Dict, FrozenSet, List, Optional, Sequence, Set, Tuple
+from collections.abc import Callable, Coroutine, Sequence
+from typing import Any
 
 _MusicAssistantClient: Any = None
 
@@ -43,14 +44,14 @@ CATALOG_READ_TIMEOUT_S: float = 2.0
 # Command words removed from the start of a query only. Title words such as "Hey", "Please",
 # "Some", "Song", or "Album" stay, so "Hey Jude", "Song 2", and "The Album Leaf" still match.
 # Media type words are not removed: the Assist sentences pass them as media_type.
-LEADING_PHRASES: Tuple[str, ...] = (
+LEADING_PHRASES: tuple[str, ...] = (
     "can you", "could you", "would you", "play", "shuffle", "listen to", "put on",
     "some music by", "music by", "songs by",
 )
-TRAILING_PHRASES: Tuple[str, ...] = ("please",)
+TRAILING_PHRASES: tuple[str, ...] = ("please",)
 
 # Requests for no particular music ("play music", "shuffle my music") shuffle the whole library
-GENERIC_LIBRARY_QUERIES: FrozenSet[str] = frozenset({
+GENERIC_LIBRARY_QUERIES: frozenset[str] = frozenset({
     "music", "my music", "some music", "the music", "any music", "random music", "anything",
     "something", "my library", "the library", "my songs", "some songs", "random songs",
 })
@@ -58,9 +59,9 @@ LIBRARY_SHUFFLE_URI: str = "builtin://playlist/random_tracks"
 LIBRARY_SHUFFLE_NAME: str = "your library"
 
 # Equal scores prefer an artist, then a playlist, then an album ("Blur" is an artist and an album)
-_TYPE_PRIORITY: Dict[str, int] = {"artist": 0, "playlist": 1, "album": 2, "track": 3}
+_TYPE_PRIORITY: dict[str, int] = {"artist": 0, "playlist": 1, "album": 2, "track": 3}
 
-PHONETIC_REPLACEMENTS: Tuple[Tuple[str, str], ...] = (
+PHONETIC_REPLACEMENTS: tuple[tuple[str, str], ...] = (
     (r"\b(clay\s*blade|blade\s*e|bladee|blady|bladey|bladi|blade\s*y)\b", "bladee"),
     (r"\b(bass\s*victims?|base\s*victims?)\b", "bassvictim"),
     (r"\b(echo\s*2000|echo\s*2\s*k|ekko\s*2\s*k|ekko2k|ecco\s*2\s*k|ecco2k)\b", "ecco2k"),
@@ -81,22 +82,22 @@ PHONETIC_REPLACEMENTS: Tuple[Tuple[str, str], ...] = (
 
 _RE_PLACE_NO: re.Pattern[str] = re.compile(r"^place\s+no\s+", re.IGNORECASE)
 _RE_PLACE_PLATE: re.Pattern[str] = re.compile(r"^(?:place|plate)\s+", re.IGNORECASE)
-_PHONETIC_PATTERNS: Tuple[Tuple[re.Pattern[str], str], ...] = tuple(
+_PHONETIC_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = tuple(
     (re.compile(pat, re.IGNORECASE), repl) for pat, repl in PHONETIC_REPLACEMENTS
 )
-_SYMBOL_PATTERNS: Tuple[Tuple[re.Pattern[str], str], ...] = (
+_SYMBOL_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(?:money\s*signs?|dollar\s*signs?)\b", re.IGNORECASE), "$"),
     (re.compile(r"\b(?:exclamation\s*marks?|exclamation\s*points?)\b", re.IGNORECASE), "!"),
     (re.compile(r"\band\b", re.IGNORECASE), "&"),
     (re.compile(r"\bplus\b", re.IGNORECASE), "+"),
     (re.compile(r"\bslashes?\b", re.IGNORECASE), "/"),
 )
-_RE_APOSTROPHE: re.Pattern[str] = re.compile(r"['’`]")
+_RE_APOSTROPHE: re.Pattern[str] = re.compile(r"['\u2019`]")
 _RE_NON_MATCH_CHAR: re.Pattern[str] = re.compile(r"[^a-z0-9&+!]")
 _RE_NON_ALNUM: re.Pattern[str] = re.compile(r"[^a-z0-9]")
 _RE_WS: re.Pattern[str] = re.compile(r"\s+")
 _RE_TRACK_BY_ARTIST: re.Pattern[str] = re.compile(r"^(?P<track>.+?)\s+by\s+(?P<artist>.+)$", re.IGNORECASE)
-_METAPHONE_RULES: Tuple[Tuple[re.Pattern[str], str], ...] = (
+_METAPHONE_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"ph"), "f"),
     (re.compile(r"ck"), "k"),
     (re.compile(r"c([eiy])"), r"s\1"),
@@ -120,10 +121,10 @@ def _make_result(
     media_id: str = "",
     artist: str = "",
     uri: str = "",
-    mode: Optional[str] = None,
-) -> Dict[str, Any]:
+    mode: str | None = None,
+) -> dict[str, Any]:
     """Build a uniform JSON result dictionary."""
-    res: Dict[str, Any] = {
+    res: dict[str, Any] = {
         "status": status,
         "message": message,
         "resolved_name": resolved_name,
@@ -175,7 +176,7 @@ def get_effective_aliases_path() -> str:
 GENRE_MIX_PREFIX = "Genre Mix: "
 
 
-def load_artist_aliases(path: str) -> Dict[str, List[str]]:
+def load_artist_aliases(path: str) -> dict[str, list[str]]:
     """Native-script artist name -> English aliases, from server-ops/scripts/build_musicsync_aliases.py output.
 
     normalize_for_matching keeps ASCII only, so an artist tagged "小野正利" has no searchable name
@@ -186,7 +187,7 @@ def load_artist_aliases(path: str) -> Dict[str, List[str]]:
             raw = json.load(f).get("aliases", {})
     except (OSError, ValueError, AttributeError):
         return {}
-    native_to_alias: Dict[str, List[str]] = {}
+    native_to_alias: dict[str, list[str]] = {}
     for alias, natives in raw.items():
         for native in natives if isinstance(natives, list) else []:
             native_to_alias.setdefault(str(native), []).append(str(alias))
@@ -194,16 +195,16 @@ def load_artist_aliases(path: str) -> Dict[str, List[str]]:
 
 
 def alias_rows(
-    artists: Sequence[Dict[str, str]],
-    playlists: Sequence[Dict[str, str]],
-    native_to_alias: Dict[str, List[str]],
-) -> List[Tuple[str, str, str, str, str, str]]:
+    artists: Sequence[dict[str, str]],
+    playlists: Sequence[dict[str, str]],
+    native_to_alias: dict[str, list[str]],
+) -> list[tuple[str, str, str, str, str, str]]:
     """Extra catalog rows that point at existing items under another spoken name.
 
     - native-script artists get their English alias ("play Sakanaction");
     - Navidrome genre mixes ("Genre Mix: Rock") also answer to "rock music" and "rock mix".
     """
-    rows: List[Tuple[str, str, str, str, str, str]] = []
+    rows: list[tuple[str, str, str, str, str, str]] = []
     for item in artists:
         item_id = item.get("item_id", "")
         uri = item.get("uri", f"library://artist/{item_id}")
@@ -221,7 +222,7 @@ def alias_rows(
     return rows
 
 
-def get_navidrome_auth() -> Optional[Tuple[str, str, str]]:
+def get_navidrome_auth() -> tuple[str, str, str] | None:
     """Resolve Navidrome Subsonic API credentials with container and host fallbacks."""
     auth_paths = (
         NAVIDROME_AUTH_PATH,
@@ -231,8 +232,8 @@ def get_navidrome_auth() -> Optional[Tuple[str, str, str]]:
     for p in auth_paths:
         if os.path.exists(p):
             try:
-                with open(p, "r", encoding="utf-8") as f:
-                    cfg: Dict[str, Any] = json.load(f)
+                with open(p, encoding="utf-8") as f:
+                    cfg: dict[str, Any] = json.load(f)
                 url = str(cfg.get("url") or cfg.get("base_url") or "").rstrip("/")
                 username = str(cfg.get("username") or cfg.get("user") or "")
                 password = str(cfg.get("password") or "")
@@ -243,27 +244,27 @@ def get_navidrome_auth() -> Optional[Tuple[str, str, str]]:
     return None
 
 
-def _subsonic_get(base_url: str, endpoint: str, common_params: str, extra: str = "") -> Dict[str, Any]:
+def _subsonic_get(base_url: str, endpoint: str, common_params: str, extra: str = "") -> dict[str, Any]:
     """Fetch JSON payload from a Navidrome OpenSubsonic REST endpoint."""
     sep = f"{extra}&" if extra else ""
     url = f"{base_url}/rest/{endpoint}?{sep}{common_params}"
     req = urllib.request.Request(url, headers={"User-Agent": "resolve-mass/2.0"})
     with urllib.request.urlopen(req, timeout=10) as resp:
-        data: Dict[str, Any] = json.loads(resp.read().decode("utf-8"))
+        data: dict[str, Any] = json.loads(resp.read().decode("utf-8"))
         return data
 
 
 def fetch_navidrome_catalog(
-    auth: Tuple[str, str, str],
-) -> Tuple[List[Dict[str, str]], List[Dict[str, str]]]:
+    auth: tuple[str, str, str],
+) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
     """Fetch all catalog artists and playlists directly from Navidrome via OpenSubsonic API."""
     base_url, username, password = auth
     salt = secrets.token_hex(6)
     token = hashlib.md5((password + salt).encode("utf-8")).hexdigest()
     common_params = f"u={urllib.parse.quote(username, safe='')}&t={token}&s={salt}&v=1.16.1&c=resolve_mass&f=json"
 
-    artists: List[Dict[str, str]] = []
-    playlists: List[Dict[str, str]] = []
+    artists: list[dict[str, str]] = []
+    playlists: list[dict[str, str]] = []
 
     for label, endpoint, extra, keys, dest in (
         ("artists", "search3", "query=%20&artistCount=10000", ("searchResult3", "artist"), artists),
@@ -301,10 +302,7 @@ def get_mass_client_cls() -> Any:
 def normalize_query(raw_query: str) -> str:
     """Clean voice transcription while preserving UTF-8 characters and recovering homophones."""
     q = raw_query.strip()
-    if _RE_PLACE_NO.search(q):
-        q = "snow " + _RE_PLACE_NO.sub("", q, count=1)
-    else:
-        q = _RE_PLACE_PLATE.sub("", q, count=1)
+    q = "snow " + _RE_PLACE_NO.sub("", q, count=1) if _RE_PLACE_NO.search(q) else _RE_PLACE_PLATE.sub("", q, count=1)
 
     for pattern, repl in _PHONETIC_PATTERNS:
         q = pattern.sub(repl, q)
@@ -354,8 +352,8 @@ class _QueryScorer:
     def __init__(self, query: str) -> None:
         """Cache the normalized query, its tokens, metaphone key and word-boundary pattern."""
         self.norm: str = normalize_for_matching(query)
-        self.tokens: List[str] = sorted(self.norm.split())
-        self.token_set: Set[str] = set(self.tokens)
+        self.tokens: list[str] = sorted(self.norm.split())
+        self.token_set: set[str] = set(self.tokens)
         self.meta: str = _metaphone_normalized(self.norm)
         self._word_re: re.Pattern[str] = re.compile(r"\b" + re.escape(self.norm) + r"\b")
         # The query is the cached second sequence here; these matchers only give quick_ratio() bounds
@@ -405,18 +403,18 @@ class _QueryScorer:
         return (0.55 * seq_ratio) + (0.45 * meta_ratio)
 
 
-def get_mass_auth() -> Tuple[str, str]:
+def get_mass_auth() -> tuple[str, str]:
     """Extract Music Assistant API token and URL from Home Assistant config."""
     cfg_path = get_effective_config_path()
     if not os.path.exists(cfg_path):
         raise RuntimeError(f"Config entries file not found at {cfg_path}")
 
-    with open(cfg_path, "r", encoding="utf-8") as f:
-        data: Dict[str, Any] = json.load(f)
+    with open(cfg_path, encoding="utf-8") as f:
+        data: dict[str, Any] = json.load(f)
 
     for entry in data.get("data", {}).get("entries", []):
         if entry.get("domain") == "music_assistant":
-            token: Optional[str] = entry.get("data", {}).get("token")
+            token: str | None = entry.get("data", {}).get("token")
             url: str = entry.get("data", {}).get("url", "http://127.0.0.1:8095")
             if token and url:
                 return url, token
@@ -424,7 +422,7 @@ def get_mass_auth() -> Tuple[str, str]:
     raise RuntimeError("Music Assistant credentials not found in Home Assistant configuration entries.")
 
 
-def parse_track_by_artist(query: str) -> Optional[Tuple[str, str]]:
+def parse_track_by_artist(query: str) -> tuple[str, str] | None:
     """Parse 'track by artist' queries into discrete track and artist names."""
     match = _RE_TRACK_BY_ARTIST.match(query.strip())
     if not match:
@@ -479,12 +477,12 @@ def init_catalog_db(db_path: str) -> sqlite3.Connection:
 
 def sync_catalog_to_db(
     db_path: str,
-    artists: Sequence[Dict[str, str]],
-    playlists: Sequence[Dict[str, str]],
-    albums: Sequence[Dict[str, str]] = (),
+    artists: Sequence[dict[str, str]],
+    playlists: Sequence[dict[str, str]],
+    albums: Sequence[dict[str, str]] = (),
 ) -> None:
     """Populate SQLite FTS5 database from artist, playlist, and album items."""
-    rows_to_insert: List[Tuple[str, str, str, str, str, str]] = []
+    rows_to_insert: list[tuple[str, str, str, str, str, str]] = []
     for media_type, items in (("artist", artists), ("playlist", playlists), ("album", albums)):
         for item in items:
             name = item["name"]
@@ -494,25 +492,24 @@ def sync_catalog_to_db(
             rows_to_insert.append((item_id, media_type, name, uri, normalize_for_matching(name), artist_name))
     rows_to_insert.extend(alias_rows(artists, playlists, load_artist_aliases(get_effective_aliases_path())))
 
-    with contextlib.closing(init_catalog_db(db_path)) as con:
-        with con:
-            con.execute("DELETE FROM catalog_items")
-            con.execute("DELETE FROM sqlite_sequence WHERE name='catalog_items'")
-            con.executemany(
-                "INSERT INTO catalog_items (item_id, media_type, name, uri, search_name, artist_name) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
-                rows_to_insert,
-            )
-            con.execute("INSERT INTO items_fts(items_fts) VALUES('rebuild')")
+    with contextlib.closing(init_catalog_db(db_path)) as con, con:
+        con.execute("DELETE FROM catalog_items")
+        con.execute("DELETE FROM sqlite_sequence WHERE name='catalog_items'")
+        con.executemany(
+            "INSERT INTO catalog_items (item_id, media_type, name, uri, search_name, artist_name) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            rows_to_insert,
+        )
+        con.execute("INSERT INTO items_fts(items_fts) VALUES('rebuild')")
     _LOGGER.info("Saved %d items to SQLite FTS5 catalog at %s", len(rows_to_insert), db_path)
 
 
 def search_catalog_fts(
     db_path: str,
     query: str,
-    media_type_hint: Optional[str] = None,
+    media_type_hint: str | None = None,
     limit: int = 30,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Query SQLite FTS5 index for candidate retrieval."""
     if not os.path.exists(db_path):
         return []
@@ -527,7 +524,7 @@ def search_catalog_fts(
 
     fts_expr = " AND ".join(f'"{t}"*' for t in tokens)
     type_clause = "AND c.media_type = ?" if media_type_hint in ("artist", "playlist", "album") else ""
-    params: List[Any] = [fts_expr]
+    params: list[Any] = [fts_expr]
     if type_clause:
         params.append(media_type_hint)
     params.append(limit)
@@ -564,9 +561,9 @@ def match_local_catalog(
     cleaned_q: str,
     db_path: str,
     mode: str = "play",
-    media_type_hint: Optional[str] = None,
+    media_type_hint: str | None = None,
     min_confidence: float = 0.70,
-) -> Optional[Dict[str, Any]]:
+) -> dict[str, Any] | None:
     """Evaluate candidates from SQLite FTS5 index using similarity scoring."""
     candidates = search_catalog_fts(db_path, cleaned_q, media_type_hint=media_type_hint, limit=35)
     score_q = cleaned_q
@@ -577,7 +574,7 @@ def match_local_catalog(
             score_q = alt_q
 
     scorer = _QueryScorer(score_q)
-    best_candidate: Optional[Dict[str, Any]] = None
+    best_candidate: dict[str, Any] | None = None
     best_score = 0.0
     for cand in candidates:
         cand_type = cand["media_type"]
@@ -613,13 +610,13 @@ def match_local_catalog(
     return None
 
 
-def match_album_by_artist(title: str, artist: str, db_path: str, min_confidence: float = 0.85) -> Optional[Dict[str, Any]]:
+def match_album_by_artist(title: str, artist: str, db_path: str, min_confidence: float = 0.85) -> dict[str, Any] | None:
     """Return the local album whose name matches title and whose album artist matches artist."""
     scorer = _QueryScorer(title)
     artist_norm = normalize_for_matching(artist)
     if not scorer.norm or not artist_norm:
         return None
-    best: Optional[Dict[str, Any]] = None
+    best: dict[str, Any] | None = None
     best_score = 0.0
     for cand in search_catalog_fts(db_path, title, media_type_hint="album", limit=35):
         cand_artist = normalize_for_matching(str(cand.get("artist_name", "")))
@@ -637,16 +634,16 @@ async def _paginate_library(
     limit: int,
     *,
     include_artist: bool = False,
-) -> List[Dict[str, str]]:
+) -> list[dict[str, str]]:
     """Paginate a Music Assistant library endpoint into normalized item dicts."""
-    items: List[Dict[str, str]] = []
+    items: list[dict[str, str]] = []
     offset = 0
     while True:
         chunk = await fetcher(limit=limit, offset=offset)
         if not chunk:
             break
         for obj in chunk:
-            entry: Dict[str, str] = {
+            entry: dict[str, str] = {
                 "name": str(obj.name).strip(),
                 "item_id": str(obj.item_id),
                 "uri": str(obj.uri),
@@ -661,7 +658,7 @@ async def _paginate_library(
     return items
 
 
-def _merge_navidrome_items(base: List[Dict[str, str]], extra: Sequence[Dict[str, str]], label: str) -> None:
+def _merge_navidrome_items(base: list[dict[str, str]], extra: Sequence[dict[str, str]], label: str) -> None:
     """Append deduplicated Navidrome items to a library list in place."""
     seen = {normalize_for_matching(item["name"]) for item in base}
     added = 0
@@ -674,7 +671,7 @@ def _merge_navidrome_items(base: List[Dict[str, str]], extra: Sequence[Dict[str,
     _LOGGER.info("Merged %d additional Navidrome %s (total: %d)", added, label, len(base))
 
 
-async def refresh_catalog_cache(client: Any) -> Dict[str, Any]:
+async def refresh_catalog_cache(client: Any) -> dict[str, Any]:
     """Synchronize catalog items via Music Assistant API and Navidrome OpenSubsonic API."""
     _LOGGER.info("Refreshing local catalog cache via MA API and Navidrome OpenSubsonic...")
     artists = await _paginate_library(client.music.get_library_artists, 500)
@@ -683,7 +680,7 @@ async def refresh_catalog_cache(client: Any) -> Dict[str, Any]:
     albums = await _paginate_library(client.music.get_library_albums, 1000, include_artist=True)
     _LOGGER.info("Fetched %d library albums from Music Assistant", len(albums))
 
-    playlists: List[Dict[str, str]] = []
+    playlists: list[dict[str, str]] = []
     try:
         raw_pls = await client.music.get_library_playlists(limit=1000)
         playlists = [
@@ -700,7 +697,7 @@ async def refresh_catalog_cache(client: Any) -> Dict[str, Any]:
         _merge_navidrome_items(playlists, nav_pls, "playlists")
 
     sync_catalog_to_db(get_effective_db_path(), artists=artists, playlists=playlists, albums=albums)
-    catalog: Dict[str, Any] = {
+    catalog: dict[str, Any] = {
         "timestamp": time.time(),
         "playlists": playlists,
         "artists": artists,
@@ -719,23 +716,23 @@ async def refresh_catalog_cache(client: Any) -> Dict[str, Any]:
     return catalog
 
 
-def load_catalog_cache() -> Optional[Dict[str, Any]]:
+def load_catalog_cache() -> dict[str, Any] | None:
     """Load cached catalog from local disk if available."""
     cache_path = get_effective_cache_path()
     if not os.path.exists(cache_path):
         return None
     try:
-        with open(cache_path, "r", encoding="utf-8") as f:
-            data: Dict[str, Any] = json.load(f)
+        with open(cache_path, encoding="utf-8") as f:
+            data: dict[str, Any] = json.load(f)
             return data
     except Exception as err:
         _LOGGER.warning("Could not read catalog cache: %s", err)
         return None
 
 
-def _best_match(items: Sequence[Any], scorer: _QueryScorer) -> Tuple[Optional[Any], float]:
+def _best_match(items: Sequence[Any], scorer: _QueryScorer) -> tuple[Any | None, float]:
     """Return the highest-scoring item object and similarity score from a result list."""
-    best_obj: Optional[Any] = None
+    best_obj: Any | None = None
     best_score = 0.0
     for item in items:
         score = scorer.score(str(item.name))
@@ -745,7 +742,7 @@ def _best_match(items: Sequence[Any], scorer: _QueryScorer) -> Tuple[Optional[An
     return best_obj, best_score
 
 
-def _fmt_cand(item: Any, media_type: str, score: float) -> Dict[str, Any]:
+def _fmt_cand(item: Any, media_type: str, score: float) -> dict[str, Any]:
     """Format a Music Assistant item object into a candidate dict."""
     return {"name": str(item.name), "uri": str(item.uri), "media_type": media_type, "score": score}
 
@@ -754,8 +751,8 @@ def extract_best_candidate(
     res: Any,
     query: str,
     mode: str = "play",
-    media_type_hint: Optional[str] = None,
-) -> Optional[Dict[str, Any]]:
+    media_type_hint: str | None = None,
+) -> dict[str, Any] | None:
     """Score search results and select the best matching candidate."""
     scorer = _QueryScorer(query)
     if not scorer.norm:
@@ -818,18 +815,18 @@ def extract_best_candidate(
 
 def match_catalog_item(
     query: str,
-    catalog: Dict[str, Any],
-    media_type_hint: Optional[str] = None,
+    catalog: dict[str, Any],
+    media_type_hint: str | None = None,
     min_confidence: float = 0.75,
-) -> Optional[Dict[str, Any]]:
+) -> dict[str, Any] | None:
     """Score a query against the cached JSON catalog and return the best candidate."""
     scorer = _QueryScorer(query)
     # The JSON cache holds no albums, so an album request must not fall back to an artist here
     if not scorer.norm or media_type_hint == "album":
         return None
 
-    playlists: List[Dict[str, str]] = catalog.get("playlists", [])
-    artists: List[Dict[str, str]] = catalog.get("artists", [])
+    playlists: list[dict[str, str]] = catalog.get("playlists", [])
+    artists: list[dict[str, str]] = catalog.get("artists", [])
     if media_type_hint == "playlist":
         checks = [(p, "playlist") for p in playlists]
     elif media_type_hint == "artist":
@@ -837,7 +834,7 @@ def match_catalog_item(
     else:
         checks = [(a, "artist") for a in artists] + [(p, "playlist") for p in playlists]
 
-    best_candidate: Optional[Dict[str, Any]] = None
+    best_candidate: dict[str, Any] | None = None
     best_score = 0.0
     for item, m_type in checks:
         # A name scoring below the threshold, or not above the current best, can never be returned
@@ -856,8 +853,8 @@ async def _search_with_snow_fallback(
     library_only: bool,
     limit: int,
     mode: str,
-    media_type: Optional[str],
-) -> Optional[Dict[str, Any]]:
+    media_type: str | None,
+) -> dict[str, Any] | None:
     """Search Music Assistant API and retry once with a 'snow ' prefix for STT homophones."""
     res = await client.music.search(query, library_only=library_only, limit=limit)
     cand = extract_best_candidate(res, query, mode=mode, media_type_hint=media_type)
@@ -868,7 +865,7 @@ async def _search_with_snow_fallback(
     return cand
 
 
-def _candidate_result(candidate: Dict[str, Any], mode: str) -> Dict[str, Any]:
+def _candidate_result(candidate: dict[str, Any], mode: str) -> dict[str, Any]:
     """Build the success result for a catalog or search candidate."""
     name = str(candidate["name"])
     uri = str(candidate["uri"])
@@ -880,7 +877,7 @@ def _candidate_result(candidate: Dict[str, Any], mode: str) -> Dict[str, Any]:
     )
 
 
-async def resolve_query(query: str, mode: str = "play", media_type: Optional[str] = None) -> Dict[str, Any]:
+async def resolve_query(query: str, mode: str = "play", media_type: str | None = None) -> dict[str, Any]:
     """Resolve a music query to a Music Assistant item; the Home Assistant script starts playback."""
     cleaned_q = normalize_query(query)
     _LOGGER.info("Processing query: raw='%s' -> cleaned='%s' [Mode: %s, Type: %s]", query, cleaned_q, mode, media_type)
@@ -926,7 +923,7 @@ async def resolve_query(query: str, mode: str = "play", media_type: Optional[str
     if media_type == "album":
         track_by_artist = None
 
-    local_cand: Optional[Dict[str, Any]] = None
+    local_cand: dict[str, Any] | None = None
     if os.path.exists(db_path) and media_type not in ("track", "song") and track_by_artist is None:
         candidate = match_local_catalog(cleaned_q, db_path, mode=mode, media_type_hint=media_type)
         if candidate is not None:
@@ -945,7 +942,7 @@ async def resolve_query(query: str, mode: str = "play", media_type: Optional[str
 
     url, token = get_mass_auth()
 
-    async def _remote_resolve() -> Dict[str, Any]:
+    async def _remote_resolve() -> dict[str, Any]:
         async with client_cls(url, None, token) as client:
             if track_by_artist is not None:
                 track_part, artist_part = track_by_artist
@@ -989,7 +986,7 @@ async def resolve_query(query: str, mode: str = "play", media_type: Optional[str
 
     try:
         return await asyncio.wait_for(_remote_resolve(), timeout=8.0)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         _LOGGER.warning("Music Assistant remote search timed out after 8.0s for query '%s'.", query)
         if local_cand is not None:
             return _candidate_result(local_cand, mode)
@@ -1035,7 +1032,7 @@ def main() -> None:
     try:
         result = asyncio.run(resolve_query(query=args.query, mode=args.mode, media_type=args.media_type))
     except Exception as err:
-        _LOGGER.error("Unhandled exception in resolve_query: %s", err, exc_info=True)
+        _LOGGER.exception("Unhandled exception in resolve_query: %s", err)
         result = _make_result("error", f"Resolver exception: {err}")
     print(json.dumps(result, ensure_ascii=False))
 

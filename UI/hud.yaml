@@ -106,7 +106,7 @@ widgets:
             styles: hud_hdr
             x: 8
             y: 6
-            text: "[ SYSTEM ]"
+            text: "SYSTEM"
         - label:
             id: lbl_sys_heap
             styles: hud_data
@@ -175,7 +175,7 @@ widgets:
             styles: hud_hdr
             x: 8
             y: 6
-            text: "[ RADAR ]"
+            text: "RADAR"
         - label:
             id: lbl_occ
             styles: hud_data
@@ -241,7 +241,7 @@ widgets:
             styles: hud_hdr
             x: 8
             y: 6
-            text: "[ VOICE ]"
+            text: "VOICE"
         - label:
             id: lbl_va_status
             styles: hud_data
@@ -310,7 +310,7 @@ widgets:
             styles: hud_hdr
             x: 8
             y: 6
-            text: "[ ENVIRONMENT ]"
+            text: "ENVIRONMENT"
         - obj:
             styles: hud_mini_btn
             x: 184
@@ -402,7 +402,7 @@ widgets:
             styles: hud_hdr
             x: 8
             y: 6
-            text: "[ NETWORK ]"
+            text: "NETWORK"
         - label:
             id: lbl_net_ha
             styles: hud_data
@@ -454,7 +454,7 @@ widgets:
             styles: hud_hdr
             x: 8
             y: 6
-            text: "[ AUDIO ]"
+            text: "AUDIO"
         - label:
             id: lbl_aud_state
             styles: hud_data_dim

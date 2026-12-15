@@ -609,31 +609,13 @@ control_music:
                 - condition: template
                   value_template: "{{ cmd in ['set_volume', 'volume'] }}"
               sequence:
-                - variables:
-                    argus_targets: "{{ target_list | select('search', 'argus_7') | list }}"
-                    other_targets: "{{ target_list | reject('search', 'argus_7') | list }}"
-                - if:
-                    - condition: template
-                      value_template: "{{ argus_targets | length > 0 }}"
-                  then:
-                    - action: media_player.volume_set
-                      target:
-                        entity_id: "{{ argus_targets }}"
-                      continue_on_error: true
-                      data:
-                        volume_level: >-
-                          {{ [([volume_level | default(60) | float, 0] | max), 100] | min / 100.0 }}
-                - if:
-                    - condition: template
-                      value_template: "{{ other_targets | length > 0 }}"
-                  then:
-                    - action: media_player.volume_set
-                      target:
-                        entity_id: "{{ other_targets }}"
-                      continue_on_error: true
-                      data:
-                        volume_level: "{{ [([volume_level | default(60) | float, 0] | max), 100] | min / 100.0 }}"
-                # The calls above hide errors, so check that each player reports the new volume
+                - action: media_player.volume_set
+                  target:
+                    entity_id: "{{ target_list }}"
+                  continue_on_error: true
+                  data:
+                    volume_level: "{{ want_volume }}"
+                # The call above hides errors, so check that each player reports the new volume
                 - wait_template: >-
                     {% set ns = namespace(ok=true) %}
                     {% for t in target_list if t != 'media_player.everywhere' %}

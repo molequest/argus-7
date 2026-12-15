@@ -5,19 +5,20 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import importlib
 import json
 import os
 import sys
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
 aiohttp: Any = None
 MusicAssistantClient: Any = None
 DSPConfig: Any = None
 try:
     aiohttp = importlib.import_module("aiohttp")
-    MusicAssistantClient = getattr(importlib.import_module("music_assistant_client"), "MusicAssistantClient")
-    DSPConfig = getattr(importlib.import_module("music_assistant_models.dsp"), "DSPConfig")
+    MusicAssistantClient = importlib.import_module("music_assistant_client").MusicAssistantClient
+    DSPConfig = importlib.import_module("music_assistant_models.dsp").DSPConfig
 except ImportError:
     aiohttp = None
     MusicAssistantClient = None
@@ -28,7 +29,7 @@ CONFIG_ENTRIES_PATH: str = "/config/.storage/core.config_entries"
 HOST_CONFIG_ENTRIES_PATH: str = os.path.expanduser("~/homeassistant/.storage/core.config_entries")
 
 # 300Hz high-pass and cavity EQ for the CQRobot 3W 8-ohm speaker, the only speaker on Argus-7.
-INTERNAL_SPEAKER_DSP_CONFIG: Dict[str, Any] = {
+INTERNAL_SPEAKER_DSP_CONFIG: dict[str, Any] = {
     "enabled": True,
     "input_gain": 0.0,
     "output_gain": 0.0,
@@ -54,13 +55,13 @@ class MassAuthError(RuntimeError):
     """Music Assistant credentials could not be read from Home Assistant."""
 
 
-def get_mass_auth() -> Tuple[str, str]:
+def get_mass_auth() -> tuple[str, str]:
     """Extract Music Assistant API token and URL from Home Assistant config."""
     cfg_path = CONFIG_ENTRIES_PATH
     if not os.path.exists(cfg_path) and os.path.exists(HOST_CONFIG_ENTRIES_PATH):
         cfg_path = HOST_CONFIG_ENTRIES_PATH
     try:
-        with open(cfg_path, "r", encoding="utf-8") as f:
+        with open(cfg_path, encoding="utf-8") as f:
             data: Any = json.load(f)
     except FileNotFoundError as err:
         raise MassAuthError(
@@ -72,24 +73,22 @@ def get_mass_auth() -> Tuple[str, str]:
         raise MassAuthError(f"Home Assistant config entries at {cfg_path} are not a JSON object.")
     for entry in data.get("data", {}).get("entries", []):
         if entry.get("domain") == "music_assistant":
-            token: Optional[str] = entry.get("data", {}).get("token")
+            token: str | None = entry.get("data", {}).get("token")
             url: str = entry.get("data", {}).get("url", "http://127.0.0.1:8095")
             if token and url:
                 return url, token
     raise MassAuthError("Music Assistant credentials not found in Home Assistant configuration entries.")
 
 
-async def resolve_target_player_id(client: Any) -> Optional[str]:
+async def resolve_target_player_id(client: Any) -> str | None:
     """Resolve the active Argus-7 player ID in Music Assistant, with registration fallback."""
     players = getattr(client, "players", None)
     if players is not None and hasattr(players, "fetch_state"):
-        try:
+        with contextlib.suppress(Exception):
             await players.fetch_state()
-        except Exception:
-            pass
 
-    avail_fallback: Optional[str] = None
-    any_fallback: Optional[str] = None
+    avail_fallback: str | None = None
+    any_fallback: str | None = None
     for p in (players if players is not None else ()):
         pid = str(getattr(p, "player_id", ""))
         if pid == PLAYER_ID:
@@ -117,30 +116,32 @@ async def sync_dsp(mode: str) -> int:
 
     timeout = aiohttp.ClientTimeout(total=10.0)
     try:
-        async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with MusicAssistantClient(url, session, token=token) as client:
-                target_player = await resolve_target_player_id(client)
-                if target_player is None:
-                    print("No Argus-7 media player found in Music Assistant; skipping DSP sync.")
-                    return 0
+        async with (
+            aiohttp.ClientSession(timeout=timeout) as session,
+            MusicAssistantClient(url, session, token=token) as client,
+        ):
+            target_player = await resolve_target_player_id(client)
+            if target_player is None:
+                print("No Argus-7 media player found in Music Assistant; skipping DSP sync.")
+                return 0
 
-                if mode in ("inspect", "status", "get"):
-                    cfg: Any = await client.config.get_player_dsp_config(target_player)
-                    d: Dict[str, Any] = cfg.to_dict()
-                    print(f"=== Active Music Assistant DSP Config for {target_player} ===")
-                    print(f"DSP Enabled: {d.get('enabled')}")
-                    for f in d.get("filters", []):
-                        f_type: Optional[str] = f.get("type")
-                        if f_type == "high_low_pass":
-                            print(f"- Filter: {f.get('mode')} @ {f.get('frequency')}Hz (slope: {f.get('slope')}dB/oct)")
-                        elif f_type == "parametric_eq":
-                            print(f"- PEQ (Preamp: {f.get('preamp')}dB):")
-                            for b in f.get("bands", []):
-                                print(f"    • {b.get('type')}: {b.get('frequency')}Hz | Gain: {b.get('gain'):+.1f}dB | Q: {b.get('q')}")
-                    return 0
+            if mode in ("inspect", "status", "get"):
+                cfg: Any = await client.config.get_player_dsp_config(target_player)
+                d: dict[str, Any] = cfg.to_dict()
+                print(f"=== Active Music Assistant DSP Config for {target_player} ===")
+                print(f"DSP Enabled: {d.get('enabled')}")
+                for f in d.get("filters", []):
+                    f_type: str | None = f.get("type")
+                    if f_type == "high_low_pass":
+                        print(f"- Filter: {f.get('mode')} @ {f.get('frequency')}Hz (slope: {f.get('slope')}dB/oct)")
+                    elif f_type == "parametric_eq":
+                        print(f"- PEQ (Preamp: {f.get('preamp')}dB):")
+                        for b in f.get("bands", []):
+                            print(f"    • {b.get('type')}: {b.get('frequency')}Hz | Gain: {b.get('gain'):+.1f}dB | Q: {b.get('q')}")
+                return 0
 
-                await client.config.save_player_dsp_config(target_player, DSPConfig.from_dict(INTERNAL_SPEAKER_DSP_CONFIG))
-                print(f"Applied the internal speaker DSP to {target_player} (300Hz HPF, cavity EQ)")
+            await client.config.save_player_dsp_config(target_player, DSPConfig.from_dict(INTERNAL_SPEAKER_DSP_CONFIG))
+            print(f"Applied the internal speaker DSP to {target_player} (300Hz HPF, cavity EQ)")
     except Exception as err:
         # Music Assistant down or unreachable: skip quietly, the automation runs again at the next Home Assistant start
         print(f"Music Assistant DSP sync skipped ({err}).", file=sys.stderr)
