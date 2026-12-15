@@ -8,11 +8,11 @@ obj:
   x: ${x}
   y: ${y}
   width: 381
-  height: 113
+  height: 126
   scrollable: false
   scrollbar_mode: "OFF"
-  bg_color: 0xFFFFFF
-  bg_opa: 0%
+  bg_color: 0x2A2C34
+  bg_opa: 100%
   border_width: 2
   border_color: 0xFFFFFF
   border_opa: 60%
@@ -22,7 +22,7 @@ obj:
     - label:
         id: room${room}_name
         x: 16
-        y: 12
+        y: 14
         width: 200
         height: 24
         text: "${room_name}"
@@ -33,19 +33,19 @@ obj:
     - label:
         id: room${room}_toggle_label
         x: 16
-        y: 44
+        y: 48
         width: 150
         height: 20
         text: "--"
-        text_color: 0x656772
+        text_color: 0x7C8294
         text_font: comfortaa_17
     - button:
         id: room${room}_more
         x: 228
-        y: 10
+        y: 14
         width: 52
         height: 44
-        bg_color: 0x3D3A45
+        bg_color: 0x1E1F24
         radius: 13
         border_width: 1
         border_color: 0xFFFFFF
@@ -64,22 +64,19 @@ obj:
     - switch:
         id: room${room}_toggle
         x: 296
-        y: 14
+        y: 18
         width: 70
         height: 36
-        bg_color: 0xC4BCD5
-        bg_opa: 45%
+        bg_color: 0x3A3E4B
+        bg_opa: 100%
         radius: 9999
         checked:
-          bg_color: 0xC4BCD5
+          bg_color: 0x3A3E4B
         indicator:
           checked:
-            bg_color: 0x9A5D95
+            bg_color: 0x8E7CC3
         knob:
           bg_color: 0xFFFFFF
-          shadow_color: 0x000000
-          shadow_width: 8
-          shadow_opa: 100%
         on_value:
           - script.execute:
               id: dispatch_room_toggle
@@ -88,21 +85,21 @@ obj:
     - slider:
         id: room${room}_brightness
         x: 20
-        y: 80
+        y: 90
         width: 341
-        height: 16
+        height: 18
         min_value: 1
         max_value: 100
         value: 1
-        bg_color: 0xC4BCD5
-        bg_opa: 20%
+        bg_color: 0x3A3E4B
+        bg_opa: 100%
         radius: 9999
         knob:
           bg_color: 0xFFFFFF
           bg_opa: 100%
           pad_all: 2
         indicator:
-          bg_color: 0x9A5D9F
+          bg_color: 0x8E7CC3
           bg_opa: 100%
           radius: 9999
         animated: false

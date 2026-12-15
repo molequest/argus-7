@@ -23,17 +23,6 @@ interval:
             - script.execute: script_refresh_temp_ui
             - script.execute: script_refresh_wifi_ui
 
-  # 10-minute climate trend sampling (25 points = 4h window, runs while screen sleeps)
-  - interval: 10min
-    then:
-      - if:
-          condition:
-            lambda: "return !id(is_system_off);"
-          then:
-            - script.execute:
-                id: script_render_trends
-                sample_new: true
-
 script:
   - id: script_refresh_time_ui
     mode: restart
@@ -76,15 +65,31 @@ script:
           argus::style_toggle_pair(is_24 ? id(hr24Button) : id(hr12Button),
                                    is_24 ? id(hr12Button) : id(hr24Button));
 
+          if (id(autoBrightnessSwitch) != nullptr) {
+            const bool auto_br = id(sw_auto_brightness).state;
+            if (lv_obj_has_state(id(autoBrightnessSwitch), LV_STATE_CHECKED) != auto_br) {
+              if (auto_br) lv_obj_add_state(id(autoBrightnessSwitch), LV_STATE_CHECKED);
+              else lv_obj_clear_state(id(autoBrightnessSwitch), LV_STATE_CHECKED);
+            }
+          }
+
+          if (id(sleepDelayButtonLabel) != nullptr) {
+            const std::string opt = id(sel_screen_sleep_delay).current_option();
+            argus::set_text_if_changed(id(sleepDelayButtonLabel), opt.empty() ? "--" : opt.c_str());
+          }
+
           static bool s_last_spk_muted = false;
           static bool s_spk_init_done = false;
           const bool spk_muted = id(g_speaker_muted);
-          if (id(muteSpeakerButtonLabel) != nullptr) {
-            lv_label_set_text(id(muteSpeakerButtonLabel), spk_muted ? "UNMUTE" : "MUTE");
-            lv_obj_set_style_bg_color(id(muteSpeakerButton), lv_color_hex(spk_muted ? 0x3D3A45U : 0x9A5D9FU), LV_PART_MAIN);
-            if (id(speakerIcon) != nullptr) {
-              lv_obj_set_style_text_color(id(speakerIcon), lv_color_hex(spk_muted ? 0xFF5555U : 0xFFFFFFU), LV_PART_MAIN);
+          if (id(speakerSwitch) != nullptr) {
+            const bool spk_on = !spk_muted;
+            if (lv_obj_has_state(id(speakerSwitch), LV_STATE_CHECKED) != spk_on) {
+              if (spk_on) lv_obj_add_state(id(speakerSwitch), LV_STATE_CHECKED);
+              else lv_obj_clear_state(id(speakerSwitch), LV_STATE_CHECKED);
             }
+          }
+          if (id(speakerIcon) != nullptr) {
+            lv_obj_set_style_text_color(id(speakerIcon), lv_color_hex(spk_muted ? 0xEF4444U : 0xFFFFFFU), LV_PART_MAIN);
           }
           if (id(g_boot_completed)) {
             if (s_spk_init_done && spk_muted != s_last_spk_muted) {
@@ -95,14 +100,60 @@ script:
             s_spk_init_done = true;
           }
 
-          if (id(muteMicButtonLabel) != nullptr) {
-            const bool mic_muted = !id(sw_wake_word).state;
-            lv_label_set_text(id(muteMicButtonLabel), mic_muted ? "UNMUTE" : "MUTE");
-            lv_obj_set_style_bg_color(id(muteMicButton), lv_color_hex(mic_muted ? 0x3D3A45U : 0x9A5D9FU), LV_PART_MAIN);
-            if (id(microphoneIcon) != nullptr) {
-              lv_obj_set_style_text_color(id(microphoneIcon), lv_color_hex(mic_muted ? 0xFF5555U : 0xFFFFFFU), LV_PART_MAIN);
+          const bool mic_on = id(sw_wake_word).state;
+          if (id(micSwitch) != nullptr) {
+            if (lv_obj_has_state(id(micSwitch), LV_STATE_CHECKED) != mic_on) {
+              if (mic_on) lv_obj_add_state(id(micSwitch), LV_STATE_CHECKED);
+              else lv_obj_clear_state(id(micSwitch), LV_STATE_CHECKED);
             }
           }
+          if (id(microphoneIcon) != nullptr) {
+            lv_obj_set_style_text_color(id(microphoneIcon), lv_color_hex(mic_on ? 0xFFFFFFU : 0xEF4444U), LV_PART_MAIN);
+          }
+
+          if (id(voiceModeButtonLabel) != nullptr) {
+            const std::string mode = id(sel_voice_response_mode).current_option();
+            const char *short_mode = (mode == "Chimes Only (Silent TTS)") ? "Chimes Only"
+                : ((mode == "Smart (Chime for Actions, Speak Answers)") ? "Smart" : "Full TTS");
+            argus::set_text_if_changed(id(voiceModeButtonLabel), short_mode);
+          }
+
+          if (id(haStatusDisplayLabel) != nullptr) {
+            const bool ha_ok = id(ha_connected_status).state;
+            argus::set_label(id(haStatusDisplayLabel), ha_ok ? "Connected" : "Offline", ha_ok ? 0x22C55EU : 0xEF4444U);
+          }
+
+  - id: script_cycle_sleep_delay
+    mode: restart
+    then:
+      - select.set:
+          id: sel_screen_sleep_delay
+          option: !lambda |-
+            static constexpr const char *kOpts[6] = {"15s", "30s", "1m", "2m", "5m", "Never"};
+            const std::string cur = id(sel_screen_sleep_delay).current_option();
+            for (size_t i = 0; i < 6; ++i) {
+              if (cur == kOpts[i]) return std::string(kOpts[(i + 1) % 6]);
+            }
+            return std::string(kOpts[0]);
+      - script.execute: script_refresh_settings_ui
+
+  - id: script_cycle_voice_mode
+    mode: restart
+    then:
+      - select.set:
+          id: sel_voice_response_mode
+          option: !lambda |-
+            static constexpr const char *kOpts[3] = {
+              "Always Speak (Full TTS)",
+              "Smart (Chime for Actions, Speak Answers)",
+              "Chimes Only (Silent TTS)",
+            };
+            const std::string cur = id(sel_voice_response_mode).current_option();
+            for (size_t i = 0; i < 3; ++i) {
+              if (cur == kOpts[i]) return std::string(kOpts[(i + 1) % 3]);
+            }
+            return std::string(kOpts[0]);
+      - script.execute: script_refresh_settings_ui
 
   - id: sync_media_volume_ui
     mode: restart
@@ -161,7 +212,7 @@ script:
                      ((st != esphome::media_player::MEDIA_PLAYER_STATE_PAUSED) && ha_playing);
           then:
             - lambda: |-
-                if (id(playButtonLabel) != nullptr) lv_label_set_text(id(playButtonLabel), "▸");
+                argus::set_play_icon(id(playButtonLabel), false);
                 id(g_media_ducking_db) = 96;
             - mixer_speaker.apply_ducking:
                 id: media_spk_mixer_input
@@ -199,7 +250,7 @@ script:
                       condition:
                         lambda: "return id(argus_media_player).state == esphome::media_player::MEDIA_PLAYER_STATE_PAUSED;"
                       then:
-                        - lambda: "if (id(playButtonLabel) != nullptr) lv_label_set_text(id(playButtonLabel), \"||\");"
+                        - lambda: "argus::set_play_icon(id(playButtonLabel), true);"
                         - if:
                             condition:
                               and:
@@ -221,14 +272,14 @@ script:
                                     return id(ha_media_state).has_state() && !id(ha_media_state).state.empty() &&
                                            id(ha_media_state).state != "unavailable" && id(ha_media_state).state != "unknown";
                             then:
-                              - lambda: "if (id(playButtonLabel) != nullptr) lv_label_set_text(id(playButtonLabel), \"||\");"
+                              - lambda: "argus::set_play_icon(id(playButtonLabel), true);"
                               - homeassistant.action:
                                   action: media_player.media_play
                                   data:
                                     entity_id: ${media_player_entity}
                             else:
                               - lambda: |-
-                                  if (id(playButtonLabel) != nullptr) lv_label_set_text(id(playButtonLabel), "▸");
+                                  argus::set_play_icon(id(playButtonLabel), false);
                                   const bool conn = api_apiserver_id->is_connected();
                                   if (id(songNameDisplayLabel) != nullptr) {
                                     lv_label_set_text(id(songNameDisplayLabel), conn ? "No Media Player" : "Player Offline");
@@ -267,11 +318,6 @@ script:
               {55, "\U000F007F"}, {45, "\U000F007E"}, {35, "\U000F007D"}, {25, "\U000F007C"},
               {15, "\U000F007B"}, {8,  "\U000F007A"}, {0,  "\U000F0083"},
             };
-            static constexpr BatGlyph kChgGlyphs[] = {
-              {95, "\U000F0085"}, {85, "\U000F008B"}, {75, "\U000F008A"}, {65, "\U000F089E"},
-              {55, "\U000F0089"}, {45, "\U000F089D"}, {35, "\U000F0088"}, {25, "\U000F0087"},
-              {15, "\U000F0086"}, {0,  "\U000F089F"},
-            };
             auto pick = [cur_pct](const BatGlyph *table, size_t n) {
               for (size_t i = 0; i < n; ++i) {
                 if (cur_pct >= table[i].min_pct) return table[i].glyph;
@@ -281,9 +327,9 @@ script:
 
             // USB without charging only happens with no cell fitted, so show a plug and no percentage
             const bool no_cell = cur_usb && !cur_chg;
-            const uint32_t col = cur_usb ? 0x00FF88U : ((cur_pct < 20) ? 0xFF4444U : 0xFFFFFFU);
+            const uint32_t col = cur_usb ? 0x22C55EU : ((cur_pct < 20) ? 0xEF4444U : 0xFFFFFFU);
             const char *glyph = no_cell ? "\U000F06A5"
-                : (cur_chg ? pick(kChgGlyphs, std::size(kChgGlyphs)) : pick(kBatGlyphs, std::size(kBatGlyphs)));
+                : (cur_chg ? "\U000F0084" : pick(kBatGlyphs, std::size(kBatGlyphs)));
             argus::set_label(id(batteryDisplayLabel), no_cell ? "USB" : str_sprintf("%d%%", cur_pct).c_str(), col);
             argus::set_label(id(batteryIcon), glyph, col);
           }
@@ -303,10 +349,10 @@ script:
     mode: restart
     then:
       - lambda: |-
-          if (!id(g_boot_completed) || id(wifiStrengthIcon) == nullptr) return;
+          if (!id(g_boot_completed) || id(mainTab) == nullptr || lv_tabview_get_tab_active(id(mainTab)) != 3U) return;
           static int s_last_wifi_tier = -999;
           int tier = 0;
-          uint32_t hex = 0xFF4444U;
+          uint32_t hex = 0xEF4444U;
           const char *glyph = "\U000F092B";
 
           const int8_t live_rssi = (esphome::wifi::global_wifi_component != nullptr)
@@ -315,7 +361,7 @@ script:
           if (live_rssi != esphome::wifi::WIFI_RSSI_DISCONNECTED) {
             const float rssi = static_cast<float>(live_rssi);
             if (!esphome::network::is_connected() || rssi < -79.0f) {
-              tier = 1; glyph = "\U000F091F"; hex = 0xFFD700U;
+              tier = 1; glyph = "\U000F091F"; hex = 0xF59E0BU;
             } else if (rssi >= -55.0f) {
               tier = 4; glyph = "\U000F0928"; hex = 0xFFFFFFU;
             } else if (rssi >= -67.0f) {
@@ -326,11 +372,9 @@ script:
           }
           if (tier != s_last_wifi_tier) {
             s_last_wifi_tier = tier;
-            argus::set_label(id(wifiStrengthIcon), glyph, hex);
             argus::set_label(id(wifiSignalIcon), glyph, hex);
           }
 
-          if (id(mainTab) == nullptr || lv_tabview_get_tab_active(id(mainTab)) != 3U) return;
           const argus::WifiSnapshot net = argus::read_wifi_snapshot();
           std::string ssid = id(wifi_ssid_txt).state;
           if (ssid.empty()) ssid = net.live_ssid;
@@ -345,30 +389,35 @@ script:
           }
 
           static constexpr const char *kTierNames[5] = {"Not connected", "Weak", "Fair", "Good", "Strong"};
-          const std::string signal = (tier == 0) ? std::string(kTierNames[0])
-              : str_sprintf("%d dBm  %s", static_cast<int>(live_rssi), kTierNames[tier]);
+          const std::string signal(kTierNames[tier]);
 
           static std::string s_last_ssid, s_last_ip, s_last_signal;
           argus::set_text_cached(id(wifiNameDisplayLabel), s_last_ssid, ssid);
           argus::set_text_cached(id(wifiAddressDisplayLabel), s_last_ip, ip);
           argus::set_text_cached(id(wifiSignalDisplayLabel), s_last_signal, signal);
 
+          static int s_last_ha_ok = -1;
+          const bool ha_ok = id(ha_connected_status).state;
+          if (id(haStatusDisplayLabel) != nullptr && (ha_ok ? 1 : 0) != s_last_ha_ok) {
+            s_last_ha_ok = ha_ok ? 1 : 0;
+            argus::set_label(id(haStatusDisplayLabel), ha_ok ? "Connected" : "Offline", ha_ok ? 0x22C55EU : 0xEF4444U);
+          }
+
   - id: script_refresh_temp_ui
     mode: restart
     then:
       - lambda: |-
-          static int s_last_is_f = -1, s_last_tgt_arc = -999, s_last_act_arc = -999, s_last_hum_arc = -999;
+          static int s_last_is_f = -1, s_last_act_arc = -999, s_last_hum_arc = -999;
           const bool is_f = (id(sel_temp_unit).current_option() == "Fahrenheit (°F)");
           const int min_range = is_f ? 50 : 10;
           const int max_range = is_f ? 90 : 32;
 
           if (is_f != (s_last_is_f == 1)) {
             s_last_is_f = is_f ? 1 : 0;
-            lv_obj_t *arcs[4] = {id(temperatureArc), id(temperatureArc_1), id(actTempArc), id(actTempArc_1)};
+            lv_obj_t *arcs[3] = {id(temperatureArc_1), id(actTempArc), id(actTempArc_1)};
             for (lv_obj_t *a : arcs) {
               if (a != nullptr) lv_arc_set_range(a, min_range, max_range);
             }
-            s_last_tgt_arc = -999;
             s_last_act_arc = -999;
             id(g_climate_pending_until_ms) = 0U;
           }
@@ -388,11 +437,6 @@ script:
           const int shown = pending ? id(g_climate_pending_disp) : tgt_arc_val;
           char tgt_buf[16];
           snprintf(tgt_buf, sizeof(tgt_buf), "%d°", shown);
-          if (shown != s_last_tgt_arc) {
-            s_last_tgt_arc = shown;
-            if (id(temperatureDisplayLabel) != nullptr) lv_label_set_text(id(temperatureDisplayLabel), tgt_buf);
-            if (id(temperatureArc) != nullptr) lv_arc_set_value(id(temperatureArc), shown);
-          }
           // The dial also snaps back after a drag that was not sent
           if (id(temperatureArc_1) != nullptr && !lv_obj_has_state(id(temperatureArc_1), LV_STATE_PRESSED) &&
               lv_arc_get_value(id(temperatureArc_1)) != shown) {
@@ -468,7 +512,8 @@ script:
           }
 
           static std::string s_last_w_temp, s_last_hud_w, s_last_w_cond;
-          static std::string s_last_w_hum, s_last_w_prec, s_last_w_wind, s_last_w_dew, s_last_w_uv, s_last_w_cld;
+          static std::string s_last_w_hum, s_last_w_prec, s_last_w_wind, s_last_w_uv, s_last_w_cld;
+          static std::string s_last_w_vis, s_last_w_sun;
           static int s_last_unit_btn = -1;
 
           float outdoor_c = NAN;
@@ -502,7 +547,7 @@ script:
           if (s_last_w_icon != icon || s_last_w_have != (have_cond ? 1 : 0)) {
             s_last_w_icon = icon;
             s_last_w_have = have_cond ? 1 : 0;
-            argus::set_label(id(weatherIcon), icon, have_cond ? 0xFFFFFFU : 0x656772U);
+            argus::set_label(id(weatherIcon), icon, have_cond ? 0xFFFFFFU : 0x7C8294U);
           }
           std::string cond_upper = cond_norm;
           for (char &c : cond_upper) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
@@ -516,12 +561,25 @@ script:
             if (show) argus::set_text_cached(lbl, cache, text);
           };
           static std::string s_last_w_feels;
-          const bool feels_ok = has_val(id(ha_outdoor_apparent_temp));
-          row(id(weatherFeelsLabel), s_last_w_feels, feels_ok, feels_ok ? str_sprintf("Feels like %.0f°",
-              is_f ? argus::to_fahrenheit(id(ha_outdoor_apparent_temp).state, "${weather_temp_unit}")
-                   : argus::to_celsius(id(ha_outdoor_apparent_temp).state, "${weather_temp_unit}")) : std::string());
+          const bool have_hum = has_val(id(ha_outdoor_humidity));
+          const bool have_wind = has_val(id(ha_outdoor_wind));
+          bool feels_ok = false;
+          float feels_c = NAN;
+          if (has_val(id(ha_outdoor_apparent_temp))) {
+            feels_ok = true;
+            feels_c = argus::to_celsius(id(ha_outdoor_apparent_temp).state, "${weather_temp_unit}");
+          } else if (!std::isnan(outdoor_c) && (have_hum || have_wind)) {
+            feels_ok = true;
+            feels_c = argus::calc_feels_like_c(
+                outdoor_c,
+                have_hum ? id(ha_outdoor_humidity).state : NAN,
+                have_wind ? argus::to_mph(id(ha_outdoor_wind).state, "${weather_wind_unit}") : NAN);
+          }
+          const float disp_feels = feels_ok ? (is_f ? ((feels_c * 1.8f) + 32.0f) : feels_c) : 0.0f;
+          row(id(weatherFeelsLabel), s_last_w_feels, feels_ok,
+              feels_ok ? str_sprintf("Feels like %.0f°", disp_feels) : std::string());
 
-          row(id(weatherHumidityLabel), s_last_w_hum, has_val(id(ha_outdoor_humidity)),
+          row(id(weatherHumidityLabel), s_last_w_hum, have_hum,
               str_sprintf("Humidity %.0f%%", id(ha_outdoor_humidity).state));
 
           std::string wind = str_sprintf("Wind %.0f ${weather_wind_unit}", id(ha_outdoor_wind).state);
@@ -530,12 +588,23 @@ script:
             const int idx = static_cast<int>(fmodf(id(ha_outdoor_wind_bearing).state + 22.5f + 360.0f, 360.0f) / 45.0f) % 8;
             wind += std::string(" ") + kDirs[idx];
           }
-          row(id(weatherWindLabel), s_last_w_wind, has_val(id(ha_outdoor_wind)), wind);
+          row(id(weatherWindLabel), s_last_w_wind, have_wind, wind);
 
-          const bool dew_ok = has_val(id(ha_outdoor_dew_point));
-          row(id(weatherDewLabel), s_last_w_dew, dew_ok, dew_ok ? str_sprintf("Dew point %.0f°",
-              is_f ? argus::to_fahrenheit(id(ha_outdoor_dew_point).state, "${weather_temp_unit}")
-                   : argus::to_celsius(id(ha_outdoor_dew_point).state, "${weather_temp_unit}")) : std::string());
+          row(id(weatherVisibilityLabel), s_last_w_vis, has_val(id(ha_outdoor_visibility)),
+              str_sprintf("Visibility %.0f ${weather_visibility_unit}", id(ha_outdoor_visibility).state));
+
+          std::string sun_str;
+          if (id(ha_sun_state).has_state()) {
+            const std::string &ss = id(ha_sun_state).state;
+            if (ss == "above_horizon" && id(ha_sun_next_setting).has_state()) {
+              const std::string t = argus::format_sun_time(id(ha_sun_next_setting).state, id(g_time_is_24hr));
+              if (!t.empty()) sun_str = "Sunset " + t;
+            } else if (ss == "below_horizon" && id(ha_sun_next_rising).has_state()) {
+              const std::string t = argus::format_sun_time(id(ha_sun_next_rising).state, id(g_time_is_24hr));
+              if (!t.empty()) sun_str = "Sunrise " + t;
+            }
+          }
+          row(id(weatherSunLabel), s_last_w_sun, !sun_str.empty(), sun_str);
 
           row(id(weatherPrecipLabel), s_last_w_prec, has_val(id(ha_outdoor_rain)),
               str_sprintf("Rain %.2f ${weather_rain_unit}", id(ha_outdoor_rain).state));
@@ -550,9 +619,16 @@ script:
                                      is_f ? id(celsiusButton) : id(fahrenheitButton));
             argus::set_label(id(lbl_unit_btn), is_f ? "[ F ]" : "[ C ]", is_f ? 0xFFD700U : 0x00D1FFU);
           }
-      - script.execute:
-          id: script_render_trends
-          sample_new: false
+
+          static std::string s_last_house_temp;
+          std::string house_temp_str = "--°";
+          if (id(ha_climate_current_temp).has_state() && !std::isnan(id(ha_climate_current_temp).state)) {
+            const float cur = id(ha_climate_current_temp).state;
+            const float disp_house = is_f ? argus::to_fahrenheit(cur, "${climate_temp_unit}")
+                                          : argus::to_celsius(cur, "${climate_temp_unit}");
+            house_temp_str = str_sprintf("%.0f°", disp_house);
+          }
+          argus::set_text_cached(id(climateHouseTempLabel), s_last_house_temp, house_temp_str);
 
   # Thermostat. Home Assistant stays the source of truth: the panel only shows its own value
   # while a change is on the way.
@@ -688,18 +764,18 @@ script:
           };
 
           std::string status = "--";
-          uint32_t status_col = 0xC4BCD5U;
+          uint32_t status_col = 0xA1A7B8U;
           if (!known) {
             status = api_apiserver_id->is_connected() ? "NO THERMOSTAT" : "OFFLINE";
           } else if (off) {
             status = "OFF";
-            status_col = 0x656772U;
+            status_col = 0x7C8294U;
           } else if (action == "heating" || action == "preheating") {
             status = "HEATING";
-            status_col = 0xFF8C42U;
+            status_col = 0xFB923CU;
           } else if (action == "cooling") {
             status = "COOLING";
-            status_col = 0x00D1FFU;
+            status_col = 0xC4B5FDU;
           } else if (!action.empty() && action != "unknown" && action != "unavailable" && action != "None") {
             status = upper(action);
           } else {
@@ -717,11 +793,15 @@ script:
           const bool shown_on = known && shown != "off";
           argus::set_label(id(climateModeButtonLabel), known ? upper(shown).c_str() : "--", 0xFFFFFFU);
           if (id(climateModeButton) != nullptr) {
-            lv_obj_set_style_bg_color(id(climateModeButton), lv_color_hex(shown_on ? 0x9A5D9FU : 0x3D3A45U), LV_PART_MAIN);
+            lv_obj_set_style_bg_color(id(climateModeButton), lv_color_hex(shown_on ? 0x8E7CC3U : 0x1E1F24U), LV_PART_MAIN);
+          }
+          const bool eco_hidden = eco_name.empty() || normal_name.empty();
+          if (id(climateModeButton) != nullptr) {
+            lv_obj_set_y(id(climateModeButton), eco_hidden ? 216 : 188);
           }
           if (id(climateEcoButton) != nullptr) {
-            lv_obj_set_hidden(id(climateEcoButton), eco_name.empty() || normal_name.empty());
-            lv_obj_set_style_bg_color(id(climateEcoButton), lv_color_hex(eco ? 0x9A5D9FU : 0x3D3A45U), LV_PART_MAIN);
+            lv_obj_set_hidden(id(climateEcoButton), eco_hidden);
+            lv_obj_set_style_bg_color(id(climateEcoButton), lv_color_hex(eco ? 0x8E7CC3U : 0x1E1F24U), LV_PART_MAIN);
           }
 
   # Room and zone lighting dispatchers and sync helpers
@@ -771,7 +851,6 @@ script:
                             "${room_4_light}", "${room_5_light}", "${room_6_light}"
                           };
                           return (room >= 1 && room <= 6) ? std::string(kRooms[room - 1]) : std::string("");
-      - script.execute: sync_lights_header
 
   - id: dispatch_room_brightness_now
     mode: queued
@@ -885,87 +964,6 @@ script:
                     };
                     return std::string((color_idx >= 0 && color_idx < 7) ? kRgb[color_idx] : "[255, 255, 255]");
 
-  - id: script_render_trends
-    mode: restart
-    parameters:
-      sample_new: bool
-    then:
-      - lambda: |-
-          constexpr int TREND_POINTS = 25;
-          static float t_history[TREND_POINTS] = {0}, h_history[TREND_POINTS] = {0};
-          static bool s_history_seeded = false, s_trends_dirty = true, s_was_climate_tab = false;
-          static int s_last_trend_is_f = -1;
-          const bool is_f = (id(sel_temp_unit).current_option() == "Fahrenheit (°F)");
-
-          if (!id(room_temp).has_state() || !id(room_hum).has_state() ||
-              std::isnan(id(room_temp).state) || std::isnan(id(room_hum).state)) {
-            return;
-          }
-
-          const float cur_t_c = id(room_temp).state;
-          const float cur_h = id(room_hum).state;
-          if (!s_history_seeded) {
-            for (int i = 0; i < TREND_POINTS; ++i) { t_history[i] = cur_t_c; h_history[i] = cur_h; }
-            s_history_seeded = true;
-            s_trends_dirty = true;
-          } else if (sample_new) {
-            for (int i = 0; i < TREND_POINTS - 1; ++i) {
-              t_history[i] = t_history[i + 1];
-              h_history[i] = h_history[i + 1];
-            }
-            t_history[TREND_POINTS - 1] = cur_t_c;
-            h_history[TREND_POINTS - 1] = cur_h;
-            s_trends_dirty = true;
-          }
-
-          const int cur_is_f = is_f ? 1 : 0;
-          if (cur_is_f != s_last_trend_is_f) { s_last_trend_is_f = cur_is_f; s_trends_dirty = true; }
-
-          const bool is_climate_tab = (id(mainTab) != nullptr && lv_tabview_get_tab_active(id(mainTab)) == 2);
-          const bool screen_active = id(display_backlight).current_values.is_on() && !id(is_system_off);
-          if (!is_climate_tab || id(page_hud)->is_showing() || !screen_active) {
-            s_was_climate_tab = false;
-            return;
-          }
-          if (!s_trends_dirty && s_was_climate_tab) return;
-          s_was_climate_tab = true;
-          s_trends_dirty = false;
-
-          float min_t = is_f ? ((t_history[0] * 1.8f) + 32.0f) : t_history[0], max_t = min_t;
-          float min_h = h_history[0], max_h = min_h;
-          for (int i = 1; i < TREND_POINTS; ++i) {
-            const float td = is_f ? ((t_history[i] * 1.8f) + 32.0f) : t_history[i];
-            min_t = std::min(min_t, td); max_t = std::max(max_t, td);
-            min_h = std::min(min_h, h_history[i]); max_h = std::max(max_h, h_history[i]);
-          }
-          const float min_t_span = is_f ? 3.0f : 1.5f;
-          if (max_t - min_t < min_t_span) { const float p = (min_t_span - (max_t - min_t)) / 2.0f; max_t += p; min_t -= p; }
-          if (max_h - min_h < 6.0f)       { const float p = (6.0f - (max_h - min_h)) / 2.0f;       max_h += p; min_h -= p; }
-
-          auto set_scale = [](lv_obj_t *lbl, float v, const char *fmt) {
-            if (lbl != nullptr) lv_label_set_text_fmt(lbl, fmt, v);
-          };
-          set_scale(id(tempMaxLabel), max_t, "%.0f°");
-          set_scale(id(tempMidLabel), (max_t + min_t) / 2.0f, "%.0f°");
-          set_scale(id(tempMinLabel), min_t, "%.0f°");
-          set_scale(id(humMaxLabel), max_h, "%.0f%%");
-          set_scale(id(humMidLabel), (max_h + min_h) / 2.0f, "%.0f%%");
-          set_scale(id(humMinLabel), min_h, "%.0f%%");
-
-          const float t_span = (max_t - min_t > 0.001f) ? (max_t - min_t) : 1.0f;
-          const float h_span = (max_h - min_h > 0.001f) ? (max_h - min_h) : 1.0f;
-          esphome::FixedVector<lv_point_precise_t> tp, hp;
-          tp.init(TREND_POINTS);
-          hp.init(TREND_POINTS);
-          for (int i = 0; i < TREND_POINTS; ++i) {
-            const int px = 45 + (i * 7);
-            const float td = is_f ? ((t_history[i] * 1.8f) + 32.0f) : t_history[i];
-            tp.push_back(lv_point_precise_t{static_cast<lv_coord_t>(px), static_cast<lv_coord_t>(roundf(90.0f - (std::clamp((td - min_t) / t_span, 0.0f, 1.0f) * 66.0f)))});
-            hp.push_back(lv_point_precise_t{static_cast<lv_coord_t>(px), static_cast<lv_coord_t>(roundf(90.0f - (std::clamp((h_history[i] - min_h) / h_span, 0.0f, 1.0f) * 66.0f)))});
-          }
-          id(temperatureTrendLine)->set_points(std::move(tp));
-          id(humidityTrendLine)->set_points(std::move(hp));
-
   - id: sync_all_lights_ui
     mode: restart
     then:
@@ -987,18 +985,6 @@ script:
             }
           }
 
-          esphome::homeassistant::HomeassistantBinarySensor *z_sens[3] = {
-            id(ha_light_whole_house), id(ha_light_front_half), id(ha_light_back_half)
-          };
-          lv_obj_t *z_sw[3] = {id(wholeHouseLightSwitch), id(frontHalfLightSwitch), id(backHalfLightSwitch)};
-          for (int i = 0; i < 3; ++i) {
-            if (z_sens[i]->has_state() && z_sw[i] != nullptr) {
-              if (z_sens[i]->state) lv_obj_add_state(z_sw[i], LV_STATE_CHECKED);
-              else lv_obj_clear_state(z_sw[i], LV_STATE_CHECKED);
-            }
-          }
-      - script.execute: sync_lights_header
-
   - id: sync_room_ui
     mode: restart
     parameters:
@@ -1016,7 +1002,6 @@ script:
           if (state) lv_obj_add_state(btn, LV_STATE_CHECKED);
           else lv_obj_clear_state(btn, LV_STATE_CHECKED);
           argus::set_room_state(lbl, state, id(g_room_bri_pct)[room - 1]);
-          id(sync_lights_header)->execute();
 
   # Brightness from Home Assistant. The slider follows it unless a finger is on it.
   - id: sync_room_brightness
@@ -1062,73 +1047,3 @@ script:
           // Set the slider without its value event, so opening the panel sends nothing
           lv_slider_set_value(id(lightDetailWarmth), id(g_room_warmth_val)[room - 1], LV_ANIM_OFF);
           lv_obj_set_hidden(id(lightDetailBackdrop), false);
-
-  - id: sync_lights_header
-    mode: restart
-    then:
-      - lambda: |-
-          if (id(lightsLabel) == nullptr) return;
-          esphome::homeassistant::HomeassistantBinarySensor *rooms[6] = {
-            id(ha_light_room1), id(ha_light_room2), id(ha_light_room3),
-            id(ha_light_room4), id(ha_light_room5), id(ha_light_room6)
-          };
-          int count = 0;
-          for (auto *r : rooms) {
-            if (r->has_state() && r->state) count++;
-          }
-          static int s_last_count = -1;
-          if (count == s_last_count) return;
-          s_last_count = count;
-          argus::set_label(id(lightsLabel),
-              (count > 0) ? str_sprintf("LIGHTS (%d ON)", count).c_str() : "LIGHTS (ALL OFF)",
-              (count > 0) ? 0x00E5FFU : 0xFFFFFFU);
-
-  - id: sync_zone_ui
-    mode: restart
-    parameters:
-      zone: int
-      state: bool
-    then:
-      - lambda: |-
-          if (zone < 1 || zone > 3) return;
-          lv_obj_t *zones[3] = {id(wholeHouseLightSwitch), id(frontHalfLightSwitch), id(backHalfLightSwitch)};
-          lv_obj_t *sw = zones[zone - 1];
-          if (sw != nullptr && state != lv_obj_has_state(sw, LV_STATE_CHECKED)) {
-            if (state) lv_obj_add_state(sw, LV_STATE_CHECKED);
-            else lv_obj_clear_state(sw, LV_STATE_CHECKED);
-            id(sync_lights_header)->execute();
-          }
-
-  - id: dispatch_zone_light
-    mode: queued
-    max_runs: 6
-    parameters:
-      zone: int
-      state: bool
-    then:
-      - if:
-          condition:
-            api.connected:
-          then:
-            - if:
-                condition:
-                  lambda: "return state;"
-                then:
-                  - homeassistant.action:
-                      action: light.turn_on
-                      data:
-                        entity_id: !lambda |-
-                          static constexpr const char *kZones[3] = {
-                            "${whole_house_light}", "${front_half_light}", "${back_half_light}"
-                          };
-                          return (zone >= 1 && zone <= 3) ? std::string(kZones[zone - 1]) : std::string("");
-                else:
-                  - homeassistant.action:
-                      action: light.turn_off
-                      data:
-                        entity_id: !lambda |-
-                          static constexpr const char *kZones[3] = {
-                            "${whole_house_light}", "${front_half_light}", "${back_half_light}"
-                          };
-                          return (zone >= 1 && zone <= 3) ? std::string(kZones[zone - 1]) : std::string("");
-      - script.execute: sync_lights_header

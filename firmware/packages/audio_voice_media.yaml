@@ -566,7 +566,7 @@ image:
     id: current_album_art
     format: AUTO
     type: RGB565
-    resize: 75x75
+    resize: 128x128
     buffer_size: 32768
     http_request_id: ha_http_client
     url: "${ha_base_url}/static/icons/favicon.ico"
@@ -1262,9 +1262,7 @@ script:
                   argus::set_marquee(id(lbl_aud_source), is_playing && cur_hud && std::strlen(s_buf) > 28U);
                 }
 
-                if (id(playButtonLabel) != nullptr) {
-                  lv_label_set_text(id(playButtonLabel), is_playing ? "||" : "▸");
-                }
+                argus::set_play_icon(id(playButtonLabel), is_playing);
                 if (id(songNameDisplayLabel) != nullptr) {
                   if (is_playing) lv_label_set_text(id(songNameDisplayLabel), title.empty() ? "Streaming Audio" : title.c_str());
                   else if (is_paused) lv_label_set_text(id(songNameDisplayLabel), title.empty() ? "Paused Audio" : title.c_str());

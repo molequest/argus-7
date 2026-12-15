@@ -18,12 +18,11 @@ This folder holds the LVGL pages, the code that connects them to sensors and Hom
 The display is 800x480 in its native orientation. GT911 touch is read every 16 ms.
 
 - **Home dashboard** (`canvas_1`) has four tabs:
-  - **HOME**: whole-house and half-house light switches, now playing with volume, a climate summary, and outdoor weather. See [Weather card](#weather-card).
+  - **HOME**: three cards for now playing with volume, room temperature and humidity, and outdoor weather. See [Weather card](#weather-card).
   - **LIGHTS**: all six rooms on one page. See [Lights](#lights).
-  - **CLIMATE**: the thermostat, room temperature and humidity, and 4-hour trend charts. See [Thermostat](#thermostat).
-  - **SETTINGS**: temperature and time units, speaker and microphone mute, restart, screen off, the diagnostics page, and the Wi-Fi network, address and signal.
-- A header bar shows the Wi-Fi signal, battery and time. The battery icon shows the charge level, also while charging. With no cell fitted, it shows a plug and "USB".
-- A microphone button in the lower right starts push-to-talk.
+  - **CLIMATE**: one card with three dials, showing room temperature and humidity on the left and the house thermostat on the right. See [Thermostat](#thermostat).
+  - **SETTINGS**: four cards for Display & Units (temperature and time units, auto brightness, sleep delay), Audio & Voice (speaker and wake-word switches, voice reply mode), Network (Wi-Fi, address, signal, Home Assistant link), and System (off, restart, diagnostics).
+- A bottom tab bar holds the clock on the left, the four tabs in the center, and the push-to-talk microphone button and battery status on the right. The battery icon shows the charge level while discharging, a bolt inside the battery while charging, and a plug with "USB" when no cell is fitted.
 - **Diagnostics** (`page_hud`) opens from SETTINGS > DEBUG, or by voice ("show the debug screen").
 
 Room names, entities and units come from substitutions in [`../firmware/user_config.yaml`](../firmware/user_config.yaml). Nothing in this folder holds a home value.
@@ -54,7 +53,7 @@ Widget IDs follow the room number, for example `room3_toggle` and `room3_brightn
 
 ## Weather card
 
-The HOME weather card shows an icon and a name for the condition, the outdoor temperature, and "feels like" when there is one. Below that it lists humidity, wind with its direction, dew point, rain, UV and cloud cover. A row appears only when Home Assistant has a value for it. Set the entities in `user_config.yaml`. Wind direction comes from the weather entity's `wind_bearing` attribute.
+The HOME weather card shows an icon and a name for the condition, the outdoor temperature, and "feels like". Below that it lists humidity, wind with its direction, visibility, next sunrise or sunset, rain, UV and cloud cover. When Home Assistant has no dedicated feels-like sensor, the panel computes it from outdoor temperature, humidity and wind. A row appears only when data is available. Set the entities in `user_config.yaml`. Wind direction and visibility come from the weather entity's attributes.
 
 ## Fonts
 
@@ -62,7 +61,6 @@ The HOME weather card shows an icon and a name for the condition, the outdoor te
 | :--- | :--- |
 | Comfortaa 12 to 80 | Dashboard text and numbers |
 | Inter | Diagnostics page |
-| Alfa Slab One 25 | Header title only. It holds only the letters in "ARGUS HUB" |
 | Material Design Icons 30 | Mute, music, battery and Wi-Fi icons |
 | Noto Sans JP, SC and KR | Japanese, Chinese and Korean song titles and artists. Added to Comfortaa 13 and 17 and to Inter 13 |
 

@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <esp_heap_caps.h>
 #include <esp_system.h>
 #include <string>
@@ -138,7 +139,7 @@ static inline void eco_presets(const std::string &list, std::string &eco, std::s
 static inline void set_room_state(lv_obj_t *lbl, bool on, int pct) {
   if (lbl == nullptr) return;
   if (!on) {
-    set_label(lbl, "OFF", 0x656772U);
+    set_label(lbl, "OFF", 0x7C8294U);
     return;
   }
   char buf[16];
@@ -147,7 +148,7 @@ static inline void set_room_state(lv_obj_t *lbl, bool on, int pct) {
   } else {
     snprintf(buf, sizeof(buf), "ON");
   }
-  set_label(lbl, buf, 0x00E5FFU);
+  set_label(lbl, buf, 0xE5C07BU);
 }
 
 // Sets the text only when the label shows something else. Comparing with the label itself, not a
@@ -194,9 +195,13 @@ static inline void reset_album_art_ui(lv_obj_t *img, lv_obj_t *default_icon, lv_
   if (default_icon != nullptr) lv_obj_set_hidden(default_icon, false);
   if (container != nullptr) {
     lv_obj_set_style_border_width(container, 1, LV_PART_MAIN);
-    lv_obj_set_style_border_color(container, lv_color_hex(0x6E4367U), LV_PART_MAIN);
+    lv_obj_set_style_border_color(container, lv_color_hex(0xE5C07BU), LV_PART_MAIN);
     lv_obj_set_style_radius(container, 8, LV_PART_MAIN);
   }
+}
+
+static inline void set_play_icon(lv_obj_t *lbl, bool playing) {
+  if (lbl != nullptr) lv_label_set_text(lbl, playing ? "\U000F03E4" : "\U000F040A");
 }
 
 // Temperature unit conversion for values from Home Assistant. The unit is a substitution
@@ -209,6 +214,62 @@ static inline float to_fahrenheit(float value, const char *unit) {
 
 static inline float to_celsius(float value, const char *unit) {
   return unit_is_fahrenheit(unit) ? (value - 32.0f) / 1.8f : value;
+}
+
+static inline float to_mph(float val, const char *unit) {
+  if (unit == nullptr || std::isnan(val)) return val;
+  if (std::strstr(unit, "km") != nullptr) return val / 1.60934f;
+  if (std::strstr(unit, "m/s") != nullptr) return val * 2.23694f;
+  return val;
+}
+
+static inline float calc_feels_like_c(float temp_c, float rh_pct, float wind_mph) {
+  const float tf = (temp_c * 1.8f) + 32.0f;
+  if (tf <= 50.0f && !std::isnan(wind_mph) && wind_mph >= 3.0f) {
+    const float w_pow = std::pow(wind_mph, 0.16f);
+    const float wc_f = 35.74f + (0.6215f * tf) - (35.75f * w_pow) + (0.4275f * tf * w_pow);
+    return (wc_f - 32.0f) / 1.8f;
+  }
+  if (tf >= 80.0f && !std::isnan(rh_pct) && rh_pct >= 40.0f) {
+    const float r = std::clamp(rh_pct, 0.0f, 100.0f);
+    const float hi_f = -42.379f + (2.04901523f * tf) + (10.14333127f * r) -
+                       (0.22475541f * tf * r) - (0.00683783f * tf * tf) -
+                       (0.05481717f * r * r) + (0.00122874f * tf * tf * r) +
+                       (0.00085282f * tf * r * r) - (0.00000199f * tf * tf * r * r);
+    return (hi_f - 32.0f) / 1.8f;
+  }
+  if (!std::isnan(rh_pct)) {
+    const float ws_ms = std::isnan(wind_mph) ? 0.0f : (wind_mph * 0.44704f);
+    const float e = (std::clamp(rh_pct, 0.0f, 100.0f) / 100.0f) * 6.105f *
+                    std::exp((17.27f * temp_c) / (237.7f + temp_c));
+    return temp_c + (0.33f * e) - (0.70f * ws_ms) - 4.00f;
+  }
+  return temp_c;
+}
+
+static inline std::string format_sun_time(const std::string &iso, bool is_24hr) {
+  int y = 0, mo = 0, d = 0, h = 0, mi = 0, s = 0;
+  if (std::sscanf(iso.c_str(), "%d-%d-%dT%d:%d:%d", &y, &mo, &d, &h, &mi, &s) != 6) {
+    return "";
+  }
+  y -= (mo <= 2) ? 1 : 0;
+  const int era = (y >= 0 ? y : y - 399) / 400;
+  const int yoe = y - (era * 400);
+  const int doy = ((153 * (mo + (mo > 2 ? -3 : 9)) + 2) / 5) + d - 1;
+  const int doe = (yoe * 365) + (yoe / 4) - (yoe / 100) + doy;
+  const int64_t days = (static_cast<int64_t>(era) * 146097LL) + doe - 719468LL;
+  const time_t epoch = static_cast<time_t>((days * 86400LL) + (h * 3600LL) + (mi * 60LL) + s);
+  struct tm local_tm{};
+  if (localtime_r(&epoch, &local_tm) == nullptr) return "";
+  char buf[16];
+  if (is_24hr) {
+    std::snprintf(buf, sizeof(buf), "%02d:%02d", local_tm.tm_hour, local_tm.tm_min);
+  } else {
+    const int hr12 = (local_tm.tm_hour % 12 == 0) ? 12 : (local_tm.tm_hour % 12);
+    const char *ampm = (local_tm.tm_hour >= 12) ? "PM" : "AM";
+    std::snprintf(buf, sizeof(buf), "%d:%02d %s", hr12, local_tm.tm_min, ampm);
+  }
+  return std::string(buf);
 }
 
 // Below this smoothed lux the auto backlight sits at its floor, and the HUD shows [Night]
@@ -339,16 +400,16 @@ static inline bool is_media_busy(esphome::media_player::MediaPlayerState st) {
 
 static inline void style_toggle_pair(lv_obj_t *active, lv_obj_t *inactive) {
   if (active != nullptr) {
-    lv_obj_set_style_bg_color(active, lv_color_hex(0x9A5D9FU), LV_PART_MAIN);
-    lv_obj_set_style_border_color(active, lv_color_hex(0x00E5FFU), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(active, lv_color_hex(0x8E7CC3U), LV_PART_MAIN);
+    lv_obj_set_style_border_color(active, lv_color_hex(0x8E7CC3U), LV_PART_MAIN);
     lv_obj_set_style_border_width(active, 2, LV_PART_MAIN);
     lv_obj_set_style_border_opa(active, LV_OPA_100, LV_PART_MAIN);
   }
   if (inactive != nullptr) {
-    lv_obj_set_style_bg_color(inactive, lv_color_hex(0x3D3A45U), LV_PART_MAIN);
-    lv_obj_set_style_border_color(inactive, lv_color_hex(0x656772U), LV_PART_MAIN);
-    lv_obj_set_style_border_width(inactive, 1, LV_PART_MAIN);
-    lv_obj_set_style_border_opa(inactive, LV_OPA_50, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(inactive, lv_color_hex(0x1E1F24U), LV_PART_MAIN);
+    lv_obj_set_style_border_color(inactive, lv_color_hex(0x7C8294U), LV_PART_MAIN);
+    lv_obj_set_style_border_width(inactive, 2, LV_PART_MAIN);
+    lv_obj_set_style_border_opa(inactive, LV_OPA_100, LV_PART_MAIN);
   }
 }
 

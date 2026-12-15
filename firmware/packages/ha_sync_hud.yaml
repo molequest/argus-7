@@ -121,14 +121,6 @@ sensor:
     on_value: *refresh_temp
 
   - platform: homeassistant
-    id: ha_outdoor_dew_point
-    entity_id: ${weather_dew_point_entity}
-    attribute: "${weather_dew_point_attribute}"
-    internal: true
-    accuracy_decimals: 1
-    on_value: *refresh_temp
-
-  - platform: homeassistant
     id: ha_outdoor_rain
     entity_id: ${weather_rain_entity}
     internal: true
@@ -166,6 +158,14 @@ sensor:
     attribute: "${weather_cloud_attribute}"
     internal: true
     accuracy_decimals: 0
+    on_value: *refresh_temp
+
+  - platform: homeassistant
+    id: ha_outdoor_visibility
+    entity_id: ${weather_entity}
+    attribute: visibility
+    internal: true
+    accuracy_decimals: 1
     on_value: *refresh_temp
 
   - platform: homeassistant
@@ -246,27 +246,6 @@ binary_sensor:
     internal: true
     on_state:
       - script.execute: { id: sync_room_ui, room: 6, state: !lambda "return x;" }
-
-  - platform: homeassistant
-    id: ha_light_whole_house
-    entity_id: ${whole_house_light}
-    internal: true
-    on_state:
-      - script.execute: { id: sync_zone_ui, zone: 1, state: !lambda "return x;" }
-
-  - platform: homeassistant
-    id: ha_light_front_half
-    entity_id: ${front_half_light}
-    internal: true
-    on_state:
-      - script.execute: { id: sync_zone_ui, zone: 2, state: !lambda "return x;" }
-
-  - platform: homeassistant
-    id: ha_light_back_half
-    entity_id: ${back_half_light}
-    internal: true
-    on_state:
-      - script.execute: { id: sync_zone_ui, zone: 3, state: !lambda "return x;" }
 
 text_sensor:
   - platform: wifi_info
@@ -386,9 +365,9 @@ text_sensor:
           const size_t sz_pos = full_url.find("size=");
           if (sz_pos != std::string::npos) {
             const size_t amp_pos = full_url.find('&', sz_pos);
-            full_url.replace(sz_pos, (amp_pos != std::string::npos) ? (amp_pos - sz_pos) : (full_url.length() - sz_pos), "size=80");
+            full_url.replace(sz_pos, (amp_pos != std::string::npos) ? (amp_pos - sz_pos) : (full_url.length() - sz_pos), "size=128");
           } else if (full_url.find("/imageproxy") != std::string::npos) {
-            full_url += (full_url.find('?') != std::string::npos ? "&size=80" : "?size=80");
+            full_url += (full_url.find('?') != std::string::npos ? "&size=128" : "?size=128");
           }
           if (full_url != id(g_last_album_art_url)) {
             id(script_fetch_album_art).execute(full_url);
@@ -397,6 +376,26 @@ text_sensor:
   - platform: homeassistant
     id: ha_weather_condition
     entity_id: ${weather_entity}
+    internal: true
+    on_value: *refresh_temp
+
+  - platform: homeassistant
+    id: ha_sun_state
+    entity_id: ${sun_entity}
+    internal: true
+    on_value: *refresh_temp
+
+  - platform: homeassistant
+    id: ha_sun_next_rising
+    entity_id: ${sun_entity}
+    attribute: next_rising
+    internal: true
+    on_value: *refresh_temp
+
+  - platform: homeassistant
+    id: ha_sun_next_setting
+    entity_id: ${sun_entity}
+    attribute: next_setting
     internal: true
     on_value: *refresh_temp
 

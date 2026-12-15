@@ -53,13 +53,6 @@
   size: 13
 
 # Home dashboard fonts
-- file: "gfonts://Alfa Slab One"
-  id: alfa_slab_one_25
-  size: 25
-  bpp: 4
-  ignore_missing_glyphs: true
-  glyphs: ["AGHRSUB "]
-
 - file: "gfonts://Comfortaa"
   id: comfortaa_12
   size: 12
@@ -166,6 +159,10 @@
     - "\U000F036D"  # Microphone Off / Mute Mic
     - "\U000F0501"  # Music Note
     - "\U000F036C"  # Microphone (push-to-talk button)
+    - "\U000F040A"  # Play
+    - "\U000F03E4"  # Pause
+    - "\U000F04AE"  # Skip Previous
+    - "\U000F04AD"  # Skip Next
     - "\U000F06A5"  # Power Plug (USB power with no cell fitted)
     - "\U000F03D8"  # Palette (room color button on the LIGHTS tiles)
     # Tiered Discharging Battery Glyphs (0% - 100%)
@@ -180,17 +177,8 @@
     - "\U000F0081"  # Battery 80
     - "\U000F0082"  # Battery 90
     - "\U000F0079"  # Battery Full (100)
-    # Tiered Charging Battery Glyphs
-    - "\U000F089F"  # Battery Charging Outline (< 15%)
-    - "\U000F0086"  # Battery Charging 20
-    - "\U000F0087"  # Battery Charging 30
-    - "\U000F0088"  # Battery Charging 40
-    - "\U000F089D"  # Battery Charging 50
-    - "\U000F0089"  # Battery Charging 60
-    - "\U000F089E"  # Battery Charging 70
-    - "\U000F008A"  # Battery Charging 80
-    - "\U000F008B"  # Battery Charging 90
-    - "\U000F0085"  # Battery Charging 100
+    # Battery Charging (bolt inside battery)
+    - "\U000F0084"  # Battery Charging (bolt inside battery)
     # Dynamic Wi-Fi Signal Strength Glyphs
     - "\U000F0928"  # Wifi Strength 4 (>= -55 dBm)
     - "\U000F0925"  # Wifi Strength 3 (-56 to -67 dBm)
