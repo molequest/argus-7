@@ -336,12 +336,12 @@ script:
 
           if (id(lbl_sys_pwr) != nullptr) {
             if (cur_usb && !cur_chg) {
-              argus::set_label(id(lbl_sys_pwr), "Power: USB", 0x00FF88U);
+              argus::set_label(id(lbl_sys_pwr), "Power: USB", 0x4ADE80U);
             } else if (cur_usb) {
-              argus::set_label(id(lbl_sys_pwr), str_sprintf("Power: CHG %d%% (%.2fV)", cur_pct, vbat).c_str(), 0x00FF88U);
+              argus::set_label(id(lbl_sys_pwr), str_sprintf("Power: CHG %d%% (%.2fV)", cur_pct, vbat).c_str(), 0x4ADE80U);
             } else {
               argus::set_label(id(lbl_sys_pwr), str_sprintf("Power: BAT %d%% (%.2fV)", cur_pct, vbat).c_str(),
-                               (cur_pct < 20) ? 0xFF4444U : 0xFFFFFFU);
+                               (cur_pct < 20) ? 0xEF4444U : 0xEDE9F8U);
             }
           }
 
@@ -617,7 +617,7 @@ script:
             s_last_unit_btn = cur_unit_btn;
             argus::style_toggle_pair(is_f ? id(fahrenheitButton) : id(celsiusButton),
                                      is_f ? id(celsiusButton) : id(fahrenheitButton));
-            argus::set_label(id(lbl_unit_btn), is_f ? "[ F ]" : "[ C ]", is_f ? 0xFFD700U : 0x00D1FFU);
+            argus::set_label(id(lbl_unit_btn), is_f ? "[ F ]" : "[ C ]", is_f ? 0xE5C07BU : 0xC4B5FDU);
           }
 
           static std::string s_last_house_temp;

@@ -325,7 +325,7 @@ static inline void set_hud_ha_link_label(lv_obj_t *obj, bool connected) {
   const char *text = connected ? "HA Link: CONNECTED" : "HA Link: DISCONNECTED";
   const char *cur = lv_label_get_text(obj);
   if (cur != nullptr && std::strcmp(cur, text) == 0) return;
-  set_label(obj, text, connected ? 0x00FF88U : 0xFF5555U);
+  set_label(obj, text, connected ? 0x4ADE80U : 0xEF4444U);
 }
 
 static inline std::string sanitize_line(const std::string &in) {

@@ -560,7 +560,7 @@ script:
                 const bool close = id(radar_close_interaction).state;
                 const std::string occ_str = !radar_up ? "Presence: OFFLINE (FAULT)"
                     : (!occupied ? "Presence: CLEAR" : (close ? "Presence: DETECTED [INTERACT]" : "Presence: DETECTED [FAR]"));
-                const uint32_t occ_col = !radar_up ? 0xFF4444U : (close ? 0x00D1FFU : (occupied ? 0x00FF88U : 0xFF5555U));
+                const uint32_t occ_col = !radar_up ? 0xEF4444U : (close ? 0xC4B5FDU : (occupied ? 0x4ADE80U : 0xEF4444U));
                 argus::set_label_cached(id(lbl_occ), s_occ_txt, s_occ_hex, occ_str, occ_col);
 
                 if (!radar_up) {
@@ -602,7 +602,7 @@ script:
 
                 const bool sys_off = id(is_system_off);
                 argus::set_label_cached(id(lbl_net_power), s_pwr_txt, s_pwr_hex,
-                    sys_off ? "Power: OFF" : "Power: ACTIVE", sys_off ? 0xFF5555U : 0x00FF88U);
+                    sys_off ? "Power: OFF" : "Power: ACTIVE", sys_off ? 0xEF4444U : 0x4ADE80U);
             - script.execute: script_update_hud_network_labels
 
   - id: script_update_hud_network_labels
@@ -619,24 +619,24 @@ script:
                 const char *assoc_ssid = !state_ssid.empty() ? state_ssid.c_str() : net.live_ssid.c_str();
 
                 std::string wifi_text;
-                uint32_t wifi_hex = 0xFFFFFFU;
+                uint32_t wifi_hex = 0xEDE9F8U;
                 if (assoc_ssid[0] != '\0' && net.rssi != esphome::wifi::WIFI_RSSI_DISCONNECTED) {
                   wifi_text = has_ip
                       ? str_sprintf("WiFi: %s (%d dBm)", assoc_ssid, static_cast<int>(net.rssi))
                       : str_sprintf("WiFi: %s (%d dBm) [L2]", assoc_ssid, static_cast<int>(net.rssi));
-                  if (!has_ip) wifi_hex = 0xFFD700U;
+                  if (!has_ip) wifi_hex = 0xE5C07BU;
                 } else if (!state_ssid.empty() && id(wifi_rssi).has_state() && has_ip) {
                   wifi_text = str_sprintf("WiFi: %s (%.0f dBm)", state_ssid.c_str(), id(wifi_rssi).state);
                 } else if (!net.target_ssid.empty()) {
                   wifi_text = str_sprintf("WiFi: Try %s", net.target_ssid.c_str());
-                  wifi_hex = 0xFFD700U;
+                  wifi_hex = 0xE5C07BU;
                 } else {
                   wifi_text = "WiFi: Scanning...";
-                  wifi_hex = 0xFFD700U;
+                  wifi_hex = 0xE5C07BU;
                 }
 
                 std::string ip_text;
-                uint32_t ip_hex = 0xFFFFFFU;
+                uint32_t ip_hex = 0xEDE9F8U;
                 const int disc_reason = __atomic_load_n(&id(g_wifi_last_disc_reason), __ATOMIC_RELAXED);
                 const unsigned long disc_count = static_cast<unsigned long>(
                     __atomic_load_n(&id(g_wifi_last_disc_count), __ATOMIC_RELAXED));
@@ -644,13 +644,13 @@ script:
                   ip_text = str_sprintf("IP: %s", net.ip.c_str());
                 } else if (!net.live_ssid.empty()) {
                   ip_text = "IP: 0.0.0.0 (DHCP...)";
-                  ip_hex = 0xFFD700U;
+                  ip_hex = 0xE5C07BU;
                 } else if (disc_reason != 0) {
-                  ip_hex = 0xFF5555U;
+                  ip_hex = 0xEF4444U;
                   ip_text = argus::wifi_disc_text(disc_reason, disc_count);
                 } else {
                   ip_text = "IP: 0.0.0.0 (Scanning...)";
-                  ip_hex = 0xFFD700U;
+                  ip_hex = 0xE5C07BU;
                 }
 
                 static std::string s_last_wifi_txt, s_last_ip_txt;
