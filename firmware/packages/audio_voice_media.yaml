@@ -124,16 +124,13 @@ media_player:
                   - script.execute:
                       id: set_audio_pipeline_state
                       lifecycle_state: "idle"
+            - script.execute: script_rearm_wake_word
             - if:
                 condition:
                   and:
-                    - switch.is_on: sw_wake_word
-                    - lambda: "return !id(is_system_off) && !id(g_album_art_fetching);"
-                    - api.connected:
                     - not: voice_assistant.is_running
-                    - not: micro_wake_word.is_running
+                    - micro_wake_word.is_running
                 then:
-                  - micro_wake_word.start:
                   - lambda: 'argus::set_label(id(lbl_va_status), "State: Ready (Idle)", 0x988EB2U);'
 
       - if:
@@ -172,10 +169,7 @@ media_player:
                       duration: 0.0s
                   - speaker.stop: media_resampler
             - script.execute: script_amp_standby
-            - lambda: |-
-                id(g_last_album_art_url).clear();
-                id(script_fetch_album_art).stop();
-                argus::reset_album_art_ui(id(imgAlbumArt), id(lblAlbumDefaultIcon), id(albumCoverImage));
+            - script.execute: script_clear_album_art
 
       - if:
           condition:
@@ -575,10 +569,9 @@ image:
       - if:
           condition:
             lambda: |-
-              const auto local_st = id(argus_media_player).state;
-              const std::string &ha_st = id(ha_media_state).has_state() ? id(ha_media_state).state : "";
-              const bool is_paused = (local_st == esphome::media_player::MEDIA_PLAYER_STATE_PAUSED) || (ha_st == "paused");
-              const bool is_playing = !is_paused && ((local_st == esphome::media_player::MEDIA_PLAYER_STATE_PLAYING) || (ha_st == "playing"));
+              bool is_playing = false, is_paused = false;
+              argus::media_playback_flags(id(argus_media_player).state,
+                  id(ha_media_state).has_state() ? id(ha_media_state).state : "", is_playing, is_paused);
               return is_playing || is_paused;
           then:
             - lambda: |-
@@ -600,14 +593,10 @@ image:
                 id(g_last_album_art_url) = id(g_pending_album_art_url);
             - script.execute: script_rearm_wake_word
           else:
-            - lambda: |-
-                id(g_last_album_art_url).clear();
-                argus::reset_album_art_ui(id(imgAlbumArt), id(lblAlbumDefaultIcon), id(albumCoverImage));
+            - script.execute: script_clear_album_art
     on_error:
-      - lambda: |-
-          id(g_album_art_fetching) = false;
-          id(g_last_album_art_url).clear();
-          argus::reset_album_art_ui(id(imgAlbumArt), id(lblAlbumDefaultIcon), id(albumCoverImage));
+      - lambda: "id(g_album_art_fetching) = false;"
+      - script.execute: script_clear_album_art
       - script.execute: script_rearm_wake_word
 
 select:
@@ -623,19 +612,18 @@ select:
     initial_option: "Always Speak (Full TTS)"
     optimistic: true
     restore_value: true
-    set_action:
+    on_value:
       - lambda: |-
-          if (x == "Chimes Only (Silent TTS)") {
-            id(announcement_resampler).set_mute_state(true);
-            id(announcement_resampler).stop();
-            argus::set_label(id(lbl_va_tts), "Voice Response: Chimes Only", 0x988EB2U);
-          } else if (x == "Always Speak (Full TTS)") {
-            id(announcement_resampler).set_mute_state(false);
-            argus::set_label(id(lbl_va_tts), "Voice Response: Always Speak", 0x4ADE80U);
-          } else {
-            id(announcement_resampler).set_mute_state(false);
-            argus::set_label(id(lbl_va_tts), "Voice Response: Smart", 0xC4B5FDU);
-          }
+          if (!id(g_boot_completed)) return;
+          const bool silent = (x == "Chimes Only (Silent TTS)");
+          id(announcement_resampler).set_mute_state(silent);
+          if (silent) id(announcement_resampler).stop();
+          argus::set_hud_voice_mode_label(id(lbl_va_tts), x);
+      - if:
+          condition:
+            lambda: "return id(g_boot_completed);"
+          then:
+            - script.execute: script_refresh_settings_ui
 
 number:
   - platform: template
@@ -686,9 +674,14 @@ switch:
       - lambda: |-
           const auto models = id(mww).get_wake_words();
           const float cutoff = models.empty() ? ${ww_cutoff}f : models.front()->get_probability_cutoff() / 255.0f;
-          argus::set_label(id(lbl_va_wake), str_sprintf("Wake Word: Okay Nabu (%.2f)", cutoff).c_str(), 0xEDE9F8U);
+          argus::set_hud_wake_label(id(lbl_va_wake), true, cutoff);
           argus::set_label(id(lbl_va_status), "State: Ready (Idle)", 0x988EB2U);
           argus::set_label(id(lbl_va_banner), "Voice: Ready (Okay Nabu)", 0xC4B5FDU);
+      - if:
+          condition:
+            lambda: "return id(g_boot_completed);"
+          then:
+            - script.execute: script_refresh_settings_ui
     turn_off_action:
       - micro_wake_word.stop:
       - if:
@@ -699,34 +692,21 @@ switch:
                 id: script_play_ui_chime
                 chime_id: 0
       - lambda: |-
-          argus::set_label(id(lbl_va_wake), "Wake Word: Disabled (Muted)", 0x988EB2U);
+          argus::set_hud_wake_label(id(lbl_va_wake), false, 0.0f);
           argus::set_label(id(lbl_va_status), "State: Muted", 0x988EB2U);
           argus::set_label(id(lbl_va_banner), "Voice: Muted", 0xEF4444U);
+      - if:
+          condition:
+            lambda: "return id(g_boot_completed);"
+          then:
+            - script.execute: script_refresh_settings_ui
 
 button:
   - platform: template
     name: "Push to Talk"
     icon: "mdi:microphone"
     on_press:
-      - if:
-          condition:
-            voice_assistant.is_running:
-          then:
-            - script.execute: script_cancel_voice_assistant
-          else:
-            - if:
-                condition:
-                  and:
-                    - lambda: "return !id(is_system_off);"
-                    - api.connected:
-                then:
-                  - micro_wake_word.stop:
-                  - globals.set:
-                      id: g_va_completion_chime_fired
-                      value: 'false'
-                  - delay: 60ms
-                  - voice_assistant.start:
-                      silence_detection: true
+      - script.execute: script_push_to_talk
 
 interval:
   # Over loud media, dip it when the wake word model starts to hear "Okay Nabu" (see script_ww_preduck)
@@ -840,6 +820,15 @@ script:
           else:
             - script.execute: script_va_no_conn_alert
 
+  - id: script_clear_album_art
+    mode: restart
+    then:
+      - lambda: |-
+          id(g_album_art_fetching) = false;
+          id(g_last_album_art_url).clear();
+          id(script_fetch_album_art).stop();
+          argus::reset_album_art_ui(id(imgAlbumArt), id(lblAlbumDefaultIcon), id(albumCoverImage));
+
   - id: script_fetch_album_art
     mode: restart
     parameters:
@@ -895,7 +884,7 @@ script:
           ESP_LOGD("voice", "Wake word cutoff %.2f (base %.2f, media busy %s)",
                    quantized / 255.0f, base, busy ? "yes" : "no");
           if (id(sw_wake_word).state) {
-            argus::set_label(id(lbl_va_wake), str_sprintf("Wake Word: Okay Nabu (%.2f)", quantized / 255.0f).c_str(), 0xEDE9F8U);
+            argus::set_hud_wake_label(id(lbl_va_wake), true, quantized / 255.0f);
           }
 
   # Unmutes the mic once the wake chime has played out (see va_chime_guard_ms)
@@ -929,9 +918,7 @@ script:
       - lambda: |-
           if (id(g_speaker_muted)) return;
           argus::stc8_write(id(bus_a), 248U, "amp_unmute");
-          gpio_set_pull_mode(GPIO_NUM_4, GPIO_FLOATING);
-          gpio_set_pull_mode(GPIO_NUM_5, GPIO_FLOATING);
-          gpio_set_pull_mode(GPIO_NUM_6, GPIO_FLOATING);
+          argus::set_i2s_pull(GPIO_FLOATING);
 
   - id: script_amp_standby
     mode: restart
@@ -954,9 +941,7 @@ script:
           then:
             - lambda: |-
                 argus::stc8_write(id(bus_a), 249U, "amp_standby");
-                gpio_set_pull_mode(GPIO_NUM_4, GPIO_PULLDOWN_ONLY);
-                gpio_set_pull_mode(GPIO_NUM_5, GPIO_PULLDOWN_ONLY);
-                gpio_set_pull_mode(GPIO_NUM_6, GPIO_PULLDOWN_ONLY);
+                argus::set_i2s_pull(GPIO_PULLDOWN_ONLY);
 
   - id: set_audio_pipeline_state
     mode: restart
@@ -1048,16 +1033,13 @@ script:
                 timeout: 1500ms
                 condition:
                   not: voice_assistant.is_running
+      - script.execute: script_rearm_wake_word
       - if:
           condition:
             and:
-              - switch.is_on: sw_wake_word
-              - lambda: "return !id(is_system_off) && !id(g_album_art_fetching);"
-              - api.connected:
               - not: voice_assistant.is_running
-              - not: micro_wake_word.is_running
+              - micro_wake_word.is_running
           then:
-            - micro_wake_word.start:
             - lambda: 'argus::set_label(id(lbl_va_status), "State: Ready (Idle)", 0x988EB2U);'
 
   - id: script_va_reset_idle_labels
@@ -1170,14 +1152,11 @@ script:
             - lambda: |-
                 const auto local_st = id(argus_media_player).state;
                 const std::string &ha_st = id(ha_media_state).has_state() ? id(ha_media_state).state : "";
-                const bool is_paused = (local_st == esphome::media_player::MEDIA_PLAYER_STATE_PAUSED) || (ha_st == "paused");
-                const bool is_playing = !is_paused && ((local_st == esphome::media_player::MEDIA_PLAYER_STATE_PLAYING) || (ha_st == "playing"));
+                bool is_playing = false, is_paused = false;
+                argus::media_playback_flags(local_st, ha_st, is_playing, is_paused);
 
                 if (!is_playing && !is_paused) {
-                  id(g_album_art_fetching) = false;
-                  id(g_last_album_art_url).clear();
-                  id(script_fetch_album_art).stop();
-                  argus::reset_album_art_ui(id(imgAlbumArt), id(lblAlbumDefaultIcon), id(albumCoverImage));
+                  id(script_clear_album_art)->execute();
                 }
 
                 const int32_t vol_pct = static_cast<int32_t>(roundf(id(argus_media_player).volume * 100.0f));

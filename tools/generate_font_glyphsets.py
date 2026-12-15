@@ -13,13 +13,11 @@ import os
 import sqlite3
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple, Union
+from typing import Any
 
 freetype: Any = None
-try:
+with contextlib.suppress(ImportError):
     freetype = importlib.import_module("freetype")
-except ImportError:
-    pass
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 _LOGGER = logging.getLogger("generate_font_glyphsets")
@@ -146,7 +144,7 @@ HANZI_TIER1: str = (
     "巍籍鳞魔糯灌譬蠢霸露霹躏黯髓赣囊镶瓤罐矗"
 )
 
-EXCLUDED_RANGES: Tuple[Tuple[int, int], ...] = (
+EXCLUDED_RANGES: tuple[tuple[int, int], ...] = (
     (0x0020, 0x007E), (0x00A0, 0x00A3), (0x00A5, 0x00AC), (0x00AE, 0x0107), (0x010A, 0x0113),
     (0x0116, 0x011B), (0x011E, 0x0123), (0x0126, 0x012B), (0x012E, 0x0131), (0x0136, 0x0137),
     (0x0139, 0x013E), (0x0141, 0x0148), (0x0150, 0x0155), (0x0158, 0x015B), (0x015E, 0x0161),
@@ -169,7 +167,7 @@ EXCLUDED_RANGES: Tuple[Tuple[int, int], ...] = (
     (0x27E8, 0x27E9),
 )
 
-_EXCLUDED_CODEPOINTS: frozenset[int] = frozenset(range(0, 128)).union(
+_EXCLUDED_CODEPOINTS: frozenset[int] = frozenset(range(128)).union(
     *(range(start, end + 1) for start, end in EXCLUDED_RANGES)
 )
 
@@ -179,49 +177,47 @@ def is_excluded_glyph(ch: str) -> bool:
     return ord(ch) in _EXCLUDED_CODEPOINTS
 
 
-def get_ks_x_1001_hangul() -> Set[str]:
+def get_ks_x_1001_hangul() -> set[str]:
     """Generate the full KS X 1001 standard Korean Hangul syllables (2,350 syllables)."""
-    hangul_chars: Set[str] = set()
+    hangul_chars: set[str] = set()
     for b1 in range(0xB0, 0xC9):
         for b2 in range(0xA1, 0xFF):
-            try:
+            with contextlib.suppress(UnicodeDecodeError):
                 hangul_chars.add(bytes([b1, b2]).decode("euc-kr"))
-            except UnicodeDecodeError:
-                pass
     return hangul_chars
 
 
-def get_hiragana() -> Set[str]:
+def get_hiragana() -> set[str]:
     """Return full standard Hiragana unicode block (U+3041 to U+3096)."""
     return {chr(cp) for cp in range(0x3041, 0x3097)}
 
 
-def get_katakana() -> Set[str]:
+def get_katakana() -> set[str]:
     """Return full standard Katakana unicode block (U+30A1 to U+30FA) plus prolonged mark."""
     chars = {chr(cp) for cp in range(0x30A1, 0x30FB)}
     chars.update({"\u30FC", "\u3099", "\u309A", "\u30FB"})
     return chars
 
 
-def get_cjk_punctuation_and_symbols() -> Set[str]:
+def get_cjk_punctuation_and_symbols() -> set[str]:
     """Return CJK punctuation, fullwidth ASCII, and typographic symbols."""
-    symbols: Set[str] = {chr(cp) for cp in range(0x3000, 0x3040)}
+    symbols: set[str] = {chr(cp) for cp in range(0x3000, 0x3040)}
     symbols.update(chr(cp) for cp in range(0xFF01, 0xFF5F))
     symbols.update("ĀāĒēĪīŌōŪūȲȳ")
-    symbols.update("♡♥❤★☆✧✩✪✮✿❀❅♪♫♬♩✦♭♯♱⚔☠♀♂♛⋆─┼╤╦╯✓✕°±×÷…•–—’‘”“")
+    symbols.update("♡♥❤★☆✧✩✪✮✿❀❅♪♫♬♩✦♭♯♱⚔☠♀♂♛⋆─┼╤╦╯✓✕°±\u00d7÷…•\u2013—\u2019\u2018”“")
     return symbols
 
 
-def harvest_catalog_strings(cache_path: str) -> Set[str]:
+def harvest_catalog_strings(cache_path: str) -> set[str]:
     """Recursively traverse a JSON file and extract all unique characters."""
-    unique_chars: Set[str] = set()
+    unique_chars: set[str] = set()
     if not os.path.exists(cache_path):
         _LOGGER.warning("Catalog cache file not found: %s", cache_path)
         return unique_chars
 
     try:
-        with open(cache_path, "r", encoding="utf-8") as f:
-            data: Union[Dict[str, object], List[object]] = json.load(f)
+        with open(cache_path, encoding="utf-8") as f:
+            data: dict[str, object] | list[object] = json.load(f)
     except Exception as err:
         _LOGGER.error("Failed to parse catalog JSON from %s: %s", cache_path, err)
         return unique_chars
@@ -242,9 +238,9 @@ def harvest_catalog_strings(cache_path: str) -> Set[str]:
     return unique_chars
 
 
-def harvest_music_assistant_library(db_path: str) -> Set[str]:
+def harvest_music_assistant_library(db_path: str) -> set[str]:
     """Extract all unique characters from Music Assistant SQLite database."""
-    chars: Set[str] = set()
+    chars: set[str] = set()
     if not os.path.exists(db_path):
         _LOGGER.warning("Music Assistant library.db not found: %s", db_path)
         return chars
@@ -270,7 +266,7 @@ def is_hangul(ch: str) -> bool:
     return (0xAC00 <= cp <= 0xD7AF) or (0x1100 <= cp <= 0x11FF) or (0x3130 <= cp <= 0x318F)
 
 
-def write_yaml_glyphs(glyphs: Set[str], out_path: str, chunk_size: int = 50) -> None:
+def write_yaml_glyphs(glyphs: set[str], out_path: str, chunk_size: int = 50) -> None:
     """Write a set of glyphs to a formatted YAML list."""
     sorted_chars = sorted(ch for ch in glyphs if not is_excluded_glyph(ch))
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
@@ -285,19 +281,19 @@ def write_yaml_glyphs(glyphs: Set[str], out_path: str, chunk_size: int = 50) -> 
 
 
 def partition_glyphs(
-    candidates: Set[str],
+    candidates: set[str],
     font_jp_path: str,
     font_sc_path: str,
     font_kr_path: str,
-) -> Tuple[Set[str], Set[str], Set[str]]:
+) -> tuple[set[str], set[str], set[str]]:
     """Partition characters into disjoint sets supported by JP, SC, and KR fonts."""
     face_jp = freetype.Face(font_jp_path) if freetype and os.path.exists(font_jp_path) else None
     face_sc = freetype.Face(font_sc_path) if freetype and os.path.exists(font_sc_path) else None
     face_kr = freetype.Face(font_kr_path) if freetype and os.path.exists(font_kr_path) else None
 
-    jp_glyphs: Set[str] = set()
-    sc_glyphs: Set[str] = set()
-    kr_glyphs: Set[str] = set()
+    jp_glyphs: set[str] = set()
+    sc_glyphs: set[str] = set()
+    kr_glyphs: set[str] = set()
 
     for ch in candidates:
         if is_excluded_glyph(ch):
@@ -316,7 +312,7 @@ def partition_glyphs(
     return jp_glyphs, sc_glyphs, kr_glyphs
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """CLI entry point for font glyphset generation."""
     default_out = str(Path(__file__).resolve().parent.parent / "firmware" / "fonts")
     parser = argparse.ArgumentParser(description="Generate comprehensive font glyph sets for Argus-7.")
@@ -351,7 +347,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    all_candidates: Set[str] = set(JOYO_KANJI)
+    all_candidates: set[str] = set(JOYO_KANJI)
     all_candidates.update(JINMEIYO_KANJI)
     all_candidates.update(HANZI_TIER1)
     all_candidates.update(get_hiragana())

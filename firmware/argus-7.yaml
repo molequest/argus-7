@@ -3,7 +3,6 @@
 substitutions:
   device_name: argus-7
   friendly_name: "Argus-7"
-  header_title: "ARGUS-7 // TERMINAL"
   <<: !include ../firmware/user_config.yaml
 
 esphome:
@@ -20,8 +19,9 @@ esphome:
 
   on_shutdown:
     then:
-      - switch.turn_off: crowpanel_buzzer
-      - lambda: 'argus::stc8_write(id(bus_a), 249U, "shutdown_amp");'
+      - lambda: |-
+          argus::stc8_write(id(bus_a), 247U, "shutdown_buzzer");
+          argus::stc8_write(id(bus_a), 249U, "shutdown_amp");
       - delay: 20ms
       - lambda: 'argus::stc8_write(id(bus_a), 245U, "shutdown_bl");'
       - delay: 50ms
@@ -327,11 +327,9 @@ wifi:
     - lambda: |-
         __atomic_store_n(&id(g_wifi_last_disc_reason), 0, __ATOMIC_RELAXED);
     - script.execute: script_refresh_wifi_ui
-    - script.execute: script_refresh_settings_ui
     - script.execute: script_update_hud_network_labels
   on_disconnect:
     - script.execute: script_refresh_wifi_ui
-    - script.execute: script_refresh_settings_ui
     - script.execute: script_update_hud_network_labels
 
 time:

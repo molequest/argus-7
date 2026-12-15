@@ -7,7 +7,6 @@ from __future__ import annotations
 import argparse
 import math
 import sys
-from typing import Dict
 
 
 def calculate_acoustic_parameters(
@@ -16,7 +15,7 @@ def calculate_acoustic_parameters(
     speaker_power_rating_w: float,
     rds_on_drop_v: float = 0.25,
     resonant_freq_hz: float = 450.0,
-) -> Dict[str, float]:
+) -> dict[str, float]:
     """Calculate max voltage swing, RMS power, and recommended HPF cutoff."""
     v_peak_max = rail_voltage - (2.0 * rds_on_drop_v)
     p_max_unclipped_w = (v_peak_max ** 2) / (2.0 * load_impedance_ohms)

@@ -12,10 +12,9 @@ on_load:
         lv_obj_set_scrollable(lv_tabview_get_content(id(mainTab)), false);
       }
       if (id(lbl_media_status) != nullptr) {
-        lv_anim_del(id(lbl_media_status), nullptr);
-        lv_label_set_long_mode(id(lbl_media_status), LV_LABEL_LONG_MODE_DOTS);
+        argus::set_marquee(id(lbl_media_status), false, LV_LABEL_LONG_MODE_DOTS);
       }
-      // Sliders draw 13 to 20 px tall. A 16 px margin makes them easier to hit.
+      // Sliders draw 18 to 24 px tall. A 16 px margin makes them easier to hit.
       lv_obj_t *sliders[] = {
         id(volumeSlider),
         id(room1_brightness), id(room2_brightness), id(room3_brightness),
@@ -374,7 +373,7 @@ widgets:
                       text: "Idle"
                       text_color: 0xFFFFFF
                       text_align: CENTER
-                      text_font: comfortaa_20b
+                      text_font: comfortaa_20b_media
                       long_mode: DOT
                   - label:
                       id: artistDisplayLabel
@@ -385,7 +384,7 @@ widgets:
                       text: ""
                       text_color: 0xA1A7B8
                       text_align: CENTER
-                      text_font: comfortaa_15
+                      text_font: comfortaa_15_media
                       long_mode: DOT
                   - button:
                       id: rewindButton
@@ -1056,8 +1055,6 @@ widgets:
                         - select.set:
                             id: sel_temp_unit
                             option: "Fahrenheit (°F)"
-                        - script.execute: script_refresh_temp_ui
-                        - script.execute: script_refresh_settings_ui
                       widgets:
                         - label:
                             align: CENTER
@@ -1081,8 +1078,6 @@ widgets:
                         - select.set:
                             id: sel_temp_unit
                             option: "Celsius (°C)"
-                        - script.execute: script_refresh_temp_ui
-                        - script.execute: script_refresh_settings_ui
                       widgets:
                         - label:
                             align: CENTER
@@ -1191,7 +1186,9 @@ widgets:
                       text_color: 0xFFFFFF
                       text_font: comfortaa_17
                       on_click:
-                        - script.execute: script_cycle_sleep_delay
+                        - select.next:
+                            id: sel_screen_sleep_delay
+                            cycle: true
                       widgets:
                         - label:
                             id: sleepDelayButtonLabel
@@ -1255,8 +1252,14 @@ widgets:
                       on_value:
                         - lambda: |-
                             id(g_speaker_muted) = !x;
-                            const uint8_t cmd[1] = { static_cast<uint8_t>(id(g_speaker_muted) ? 249U : 248U) };
-                            id(bus_a).write(0x30U, cmd, sizeof(cmd));
+                            if (id(g_speaker_muted)) argus::stc8_write(id(bus_a), 249U, "speaker_mute");
+                        - if:
+                            condition:
+                              lambda: "return !id(g_speaker_muted);"
+                            then:
+                              - script.execute:
+                                  id: script_play_ui_chime
+                                  chime_id: 2
                         - script.execute: script_refresh_settings_ui
                   - label:
                       id: microphoneIcon
@@ -1296,7 +1299,6 @@ widgets:
                               - switch.turn_on: sw_wake_word
                             else:
                               - switch.turn_off: sw_wake_word
-                        - script.execute: script_refresh_settings_ui
                   - label:
                       x: 16
                       y: 184
@@ -1317,7 +1319,9 @@ widgets:
                       text_color: 0xFFFFFF
                       text_font: comfortaa_17
                       on_click:
-                        - script.execute: script_cycle_voice_mode
+                        - select.next:
+                            id: sel_voice_response_mode
+                            cycle: true
                       widgets:
                         - label:
                             id: voiceModeButtonLabel

@@ -204,6 +204,7 @@ binary_sensor:
     entity_category: diagnostic
     on_state:
       - lambda: "argus::set_hud_ha_link_label(id(lbl_net_ha), x);"
+      - script.execute: script_refresh_wifi_ui
 
   - platform: homeassistant
     id: ha_light_room1
@@ -252,8 +253,6 @@ text_sensor:
     ip_address:
       name: "Hub IP Address"
       id: wifi_ip_addr
-      entity_category: diagnostic
-      disabled_by_default: true
       internal: true
       on_value:
         - lvgl.label.update:
@@ -262,15 +261,11 @@ text_sensor:
     ssid:
       name: "Connected WiFi SSID"
       id: wifi_ssid_txt
-      entity_category: diagnostic
-      disabled_by_default: true
       internal: true
 
   - platform: version
     name: "ESPHome Version"
     id: esphome_ver_txt
-    entity_category: diagnostic
-    disabled_by_default: true
     internal: true
     on_value:
       - lvgl.label.update:
@@ -351,10 +346,7 @@ text_sensor:
     on_value:
       - lambda: |-
           if (x.empty() || x == "None") {
-            id(g_album_art_fetching) = false;
-            id(g_last_album_art_url).clear();
-            id(script_fetch_album_art).stop();
-            argus::reset_album_art_ui(id(imgAlbumArt), id(lblAlbumDefaultIcon), id(albumCoverImage));
+            id(script_clear_album_art)->execute();
             return;
           }
           std::string full_url = (x[0] == '/') ? ("${ha_base_url}" + x) : x;
@@ -535,6 +527,10 @@ script:
                                                id(sw_auto_brightness).state, id(g_smoothed_lux));
                 // In case the status sensor reported before the HUD label existed
                 argus::set_hud_ha_link_label(id(lbl_net_ha), id(ha_connected_status).state);
+                const auto models = id(mww).get_wake_words();
+                const float cutoff = models.empty() ? 0.86f : models.front()->get_probability_cutoff() / 255.0f;
+                argus::set_hud_wake_label(id(lbl_va_wake), id(sw_wake_word).state, cutoff);
+                argus::set_hud_voice_mode_label(id(lbl_va_tts), id(sel_voice_response_mode).current_option());
             - script.execute: script_update_hud_network_labels
             - script.execute: script_refresh_temp_ui
             - script.execute: update_radar_mode_display

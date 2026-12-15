@@ -24,13 +24,11 @@ sensor:
       name: "Radar Still Target Count"
       id: radar_still_target_count
       accuracy_decimals: 0
-      disabled_by_default: true
       internal: true
     moving_target_count:
       name: "Radar Moving Target Count"
       id: radar_moving_target_count
       accuracy_decimals: 0
-      disabled_by_default: true
       internal: true
     target_1:
       x: { name: "Target 1 X", id: radar_t1_x, internal: true }
@@ -192,6 +190,7 @@ select:
           } else if (!id(radar_occ).state) {
             id(screen_sleep_timer).execute();
           }
+          id(script_refresh_settings_ui)->execute();
 
 number:
   - platform: ld2450
@@ -214,7 +213,6 @@ switch:
       name: "Radar Bluetooth"
       id: sw_radar_bluetooth
       internal: true
-      disabled_by_default: true
       on_turn_on:
         - script.execute: update_radar_mode_display
       on_turn_off:
@@ -236,8 +234,6 @@ button:
     restart:
       name: "Restart Radar"
       id: btn_radar_restart
-      entity_category: diagnostic
-      disabled_by_default: true
       internal: true
 
 interval:

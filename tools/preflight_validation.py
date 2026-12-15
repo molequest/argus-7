@@ -12,22 +12,23 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import List, Optional, Tuple
 
 import ui_check
 
-GATE3_REQUIRED: Tuple[str, ...] = (
+GATE3_REQUIRED: tuple[str, ...] = (
     "frequency: 14MHz",
     "pclk_inverted: true",
     "buffer_size: 25%",
     "226U",
     "power_save_mode: none",
+    'CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP: "n"',
 )
-GATE3_FORBIDDEN: Tuple[str, ...] = (
+GATE3_FORBIDDEN: tuple[str, ...] = (
     "CONFIG_LCD_RGB_RESTART_IN_VSYNC",
     "CONFIG_LCD_RGB_ISR_IRAM_SAFE",
+    "CONFIG_LWIP_TCP_KEEP",
 )
-SRAM_GUARD_REQUIRED: Tuple[str, ...] = (
+SRAM_GUARD_REQUIRED: tuple[str, ...] = (
     "acquire_lvgl_sram_guard",
     "release_lvgl_sram_guard",
 )
@@ -57,9 +58,9 @@ class PreFlightValidator:
         self.timeout_seconds: float = timeout_seconds
         self.offline: bool = offline
 
-    def check_invariants(self) -> Tuple[bool, List[str]]:
+    def check_invariants(self) -> tuple[bool, list[str]]:
         """Check Gate 3 hardware invariants and run the Gate 5 UI check."""
-        errors: List[str] = []
+        errors: list[str] = []
         if not self.config_path.exists():
             return False, [f"Config missing: {self.config_path}"]
 
@@ -75,7 +76,7 @@ class PreFlightValidator:
                 if pat not in content:
                     errors.append(f"Missing LVGL SRAM guard call: {pat}")
 
-        scan_files: List[Path] = [self.config_path]
+        scan_files: list[Path] = [self.config_path]
         packages_dir = self.config_path.parent / "packages"
         if packages_dir.is_dir():
             scan_files.extend(sorted(packages_dir.glob("*.yaml")))
@@ -95,15 +96,15 @@ class PreFlightValidator:
 
         return (not errors), errors
 
-    def validate_yaml_syntax(self) -> Tuple[bool, str]:
+    def validate_yaml_syntax(self) -> tuple[bool, str]:
         """Run offline AST syntax and schema check using ESPHome."""
         if not self.config_path.exists():
             return False, f"Configuration file not found at path: {self.config_path}"
 
         print(f"[*] Validating YAML schema for {self.config_path.name}...")
-        scratch: Optional[Path] = None
+        scratch: Path | None = None
         if shutil.which("esphome") is not None:
-            cmd: List[str] = ["esphome", "config", str(self.config_path)]
+            cmd: list[str] = ["esphome", "config", str(self.config_path)]
         else:
             repo_root = self.config_path.parent.parent
             if not (self.config_path.parent / "secrets.yaml").exists():
@@ -158,11 +159,11 @@ class PreFlightValidator:
         scratch.chmod(0o755)
         return scratch
 
-    def check_icmp_reachability(self, host: Optional[str] = None) -> bool:
+    def check_icmp_reachability(self, host: str | None = None) -> bool:
         """Test if a host responds to ICMP ping without consuming TCP :6053 sockets."""
         probe_host = host if host is not None else self.target_host
         print(f"[*] Probing ICMP reachability on {probe_host}...")
-        wait_s = str(max(1, int(round(self.timeout_seconds))))
+        wait_s = str(max(1, round(self.timeout_seconds)))
         try:
             res = subprocess.run(
                 ["ping", "-c", "1", "-W", wait_s, probe_host],
@@ -180,7 +181,7 @@ class PreFlightValidator:
             print(f"    [-] ICMP check failed for {probe_host}: {exc}")
             return False
 
-    def check_network_port(self, port: int, service_name: str, host: Optional[str] = None) -> bool:
+    def check_network_port(self, port: int, service_name: str, host: str | None = None) -> bool:
         """Test if a TCP port on a host is open."""
         probe_host = host if host is not None else self.target_host
         print(f"[*] Probing {service_name} on {probe_host}:{port}...")
@@ -188,7 +189,7 @@ class PreFlightValidator:
             with socket.create_connection((probe_host, port), timeout=self.timeout_seconds):
                 print(f"    [+] Port {port} ({service_name}) is OPEN and receptive.")
                 return True
-        except (socket.timeout, ConnectionRefusedError, OSError) as exc:
+        except (TimeoutError, ConnectionRefusedError, OSError) as exc:
             print(f"    [-] Port {port} ({service_name}) is UNREACHABLE: {exc}")
             return False
 
