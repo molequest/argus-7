@@ -569,16 +569,6 @@ script:
             }
           }
 
-          static std::string s_last_house_temp;
-          std::string house_temp_str = "--°";
-          if (id(ha_climate_current_temp).has_state() && !std::isnan(id(ha_climate_current_temp).state)) {
-            const float cur = id(ha_climate_current_temp).state;
-            const float disp_house = is_f ? argus::to_fahrenheit(cur, "${climate_temp_unit}")
-                                          : argus::to_celsius(cur, "${climate_temp_unit}");
-            house_temp_str = str_sprintf("%.0f°", disp_house);
-          }
-          argus::set_text_cached(id(climateHouseTempLabel), s_last_house_temp, house_temp_str);
-
   # Thermostat. Home Assistant stays the source of truth: the panel only shows its own value
   # while a change is on the way.
   - id: script_climate_set_target
@@ -746,7 +736,7 @@ script:
           }
           const bool eco_hidden = eco_name.empty() || normal_name.empty();
           if (id(climateModeButton) != nullptr) {
-            lv_obj_set_y(id(climateModeButton), eco_hidden ? 212 : 184);
+            lv_obj_set_y(id(climateModeButton), eco_hidden ? 178 : 144);
           }
           if (id(climateEcoButton) != nullptr) {
             lv_obj_set_hidden(id(climateEcoButton), eco_hidden);
