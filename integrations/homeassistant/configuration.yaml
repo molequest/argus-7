@@ -373,6 +373,5 @@ intent_script:
 
 # Shell Commands for Hardware & Subsystem Synchronization
 shell_command:
-  set_argus_mass_dsp: "python3 /config/scripts/sync_mass_dsp.py {{ mode }}"
   resolve_mass_music: "python3 /config/scripts/resolve_music_assistant.py --query '{{ query | replace(\"'\", \"'\\\\''\") }}' --speaker '{{ speaker }}' --mode '{{ mode }}' {% if media_type is defined and media_type not in ['', 'auto', 'none', 'null'] %}--media-type '{{ media_type }}'{% endif %} {% if dry_run is defined and dry_run %}--dry-run{% endif %}"
   sync_mass_catalog: "python3 /config/scripts/resolve_music_assistant.py --sync-cache"
