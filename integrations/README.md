@@ -1,3 +1,5 @@
+[← Back to Argus-7 README](../README.md)
+
 # Integrations
 
 Example Home Assistant and Music Assistant configuration for Argus-7. Entity IDs, room names and speaker names are examples. Change them to match your Home Assistant.

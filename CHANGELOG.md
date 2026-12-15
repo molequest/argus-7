@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to Argus-7 are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Added
+- Split `CLIMATE` screen into dedicated room sensor and house thermostat cards with state-driven dial colors and quick-target presets (`67°F`/`70°F`/`72°F`, auto-converting to `19°C`/`21°C`/`22°C`).
+- Live Home Assistant state synchronization for all six `LIGHTS` tiles, covering power state, brightness sliders, RGB color swatches/tints, warmth slider, and active color presets.
+- Multi-room voice intents (`LightAreas`, up to three rooms), thermostat voice control (`ThermostatControl`), and Music Assistant fuzzy catalog resolver.
+- Automated UI static analyzer (`tools/ui_check.py`) checking widget bounds, unique IDs, `36 px` touch targets, font glyph coverage, and rendered label widths.
+- GitHub community templates, `CONTRIBUTING.md`, `SECURITY.md`, and Dependabot configuration.
+
+### Changed
+- Redesigned dashboard (`HOME`, `LIGHTS`, `CLIMATE`, `SETTINGS`) with a dark charcoal and muted lavender palette, `13 px` margins, enlarged `128x128` album art, expanded weather details, and a unified `46 px` bottom dock.
+- Restyled `DIAGNOSTICS` (`page_hud`) with a six-card purple terminal layout and stripped redundant brackets/parentheses from telemetry labels.
+- Raised ESPHome native API `max_connections` to `6` and `CONFIG_LWIP_MAX_SOCKETS` to `12` for concurrent Home Assistant and log viewer sessions.
+- Consolidated `firmware/` packages, removed unused assets and legacy WireGuard/hotspot fallback paths, and updated `micro_wake_word` for ESPHome `2026.11`.

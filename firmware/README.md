@@ -1,3 +1,5 @@
+[← Back to Argus-7 README](../README.md)
+
 # Firmware
 
 ESPHome firmware for the Elecrow CrowPanel Advance 7.0" V1.4 (ESP32-S3), built on ESP-IDF. The device name is `argus-7`.
@@ -32,7 +34,7 @@ The amplifier stays off until audio plays, and turns off again after the audio s
 
 ## Behavior
 
-- **Memory**: Wi-Fi and lwIP buffers stay in internal RAM (`CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` is off). Keep at least 120 KB of internal DIRAM free. The last build left 202,180 B.
+- **Memory**: Wi-Fi and lwIP buffers stay in internal RAM (`CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` is off). Keep at least 120 KB of internal DIRAM free. The latest build uses `53.2%` flash and leaves `201,028 B` DIRAM free.
 - **Volume**: 0 to 100%. Each boot sets 65% (`default_volume` in `packages/audio_voice_media.yaml`).
 - **Wake chime**: after the wake word, a 0.3 s chime plays. The microphone ignores input for 300 ms (`va_chime_guard_ms`), so the chime does not start the command.
 - **Speaker**: one internal 3 W 8 ohm cavity speaker. Music Assistant applies the 300 Hz high-pass and cavity EQ. The firmware does not.

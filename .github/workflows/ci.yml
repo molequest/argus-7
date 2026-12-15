@@ -1,10 +1,14 @@
-name: ci
+name: CI
 
 on:
   push:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -15,21 +19,21 @@ jobs:
     container:
       image: ghcr.io/esphome/esphome:stable
     steps:
-      - name: checkout
+      - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: setup mock secrets
+      - name: Create mock secrets
         run: |
           cp firmware/secrets.yaml.example firmware/secrets.yaml
           sed -i 's|Your_32_Byte_Base64_Key_Here|QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE=|g' firmware/secrets.yaml
 
-      - name: validate esphome config
+      - name: Validate ESPHome configuration
         run: esphome config firmware/argus-7.yaml
 
-      - name: check ui
+      - name: Run UI static checks
         run: python3 tools/ui_check.py
 
-      - name: run mypy
+      - name: Run strict type checks
         run: |
           python3 -m pip install mypy
           mypy --strict tools/ integrations/homeassistant/scripts/sync_mass_dsp.py
