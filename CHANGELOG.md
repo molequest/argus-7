@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-15
+
 ### Added
 - Split `CLIMATE` screen into dedicated room sensor and house thermostat cards with state-driven dial colors and quick-target presets (`67°F`/`70°F`/`72°F`, auto-converting to `19°C`/`21°C`/`22°C`).
 - Live Home Assistant state synchronization for all six `LIGHTS` tiles, covering power state, brightness sliders, RGB color swatches/tints, warmth slider, and active color presets.
@@ -18,3 +20,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Restyled `DIAGNOSTICS` (`page_hud`) with a six-card purple terminal layout and stripped redundant brackets/parentheses from telemetry labels.
 - Raised ESPHome native API `max_connections` to `6` and `CONFIG_LWIP_MAX_SOCKETS` to `12` for concurrent Home Assistant and log viewer sessions.
 - Consolidated `firmware/` packages, removed unused assets and legacy WireGuard/hotspot fallback paths, and updated `micro_wake_word` for ESPHome `2026.11`.
+
+### Removed
+- Removed the `HOUSE` temperature section from the `CLIMATE` tab and dropped the unused `comfortaa_40` font.
+
+[Unreleased]: https://github.com/molequest/argus-7/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/molequest/argus-7/releases/tag/v1.0.0
