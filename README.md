@@ -3,6 +3,7 @@
 **Local-first voice and smart-home terminal for the Elecrow CrowPanel Advance 7.0" (ESP32-S3), built on ESPHome and LVGL 9.**
 
 [![CI](https://github.com/molequest/argus-7/actions/workflows/ci.yml/badge.svg)](https://github.com/molequest/argus-7/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/molequest/argus-7)](https://github.com/molequest/argus-7/releases/latest)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![ESPHome](https://img.shields.io/badge/ESPHome-2026.11%2B-000000?logo=esphome&logoColor=white)](https://esphome.io/)
 [![Hardware](https://img.shields.io/badge/ESP32--S3-LVGL%209-8E7CC3)](firmware/README.md)
