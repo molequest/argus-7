@@ -176,7 +176,7 @@ esp32:
       CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP: "n"
       CONFIG_ESP_WIFI_11KV_SUPPORT: "n"
       CONFIG_ESP_WIFI_MBO_SUPPORT: "n"
-      CONFIG_LWIP_MAX_SOCKETS: "10"
+      CONFIG_LWIP_MAX_SOCKETS: "12"
       CONFIG_LWIP_SO_RCVBUF: y
       CONFIG_LWIP_TCP_WND_DEFAULT: "23040"
       CONFIG_LWIP_TCP_SND_BUF_DEFAULT: "17280"
@@ -200,6 +200,7 @@ logger:
   logs:
     sensor: INFO
     binary_sensor: INFO
+    homeassistant.sensor: ERROR
     ld2450: INFO
     tsl2591.sensor: INFO
     light: INFO
@@ -210,7 +211,7 @@ api:
   encryption:
     key: !secret api_encryption_key
   reboot_timeout: 0s
-  max_connections: 3
+  max_connections: 6
   actions:
     - action: notify_loading_music
       variables:
