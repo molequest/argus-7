@@ -151,9 +151,9 @@ esphome:
                 - not: micro_wake_word.is_running
             then:
               - micro_wake_word.start:
-              - lambda: 'argus::set_label(id(lbl_va_status), "State: Ready (Idle)", 0x4488AAU);'
+              - lambda: 'argus::set_label(id(lbl_va_status), "State: Ready (Idle)", 0x988EB2U);'
             else:
-              - lambda: 'argus::set_label(id(lbl_va_status), "State: Disconnected", 0x4488AAU);'
+              - lambda: 'argus::set_label(id(lbl_va_status), "State: Disconnected", 0x988EB2U);'
 
 external_components:
   - source: { type: local, path: components }
@@ -271,8 +271,8 @@ api:
         then:
           - script.execute: script_rearm_wake_word
           - lambda: |-
-              argus::set_label(id(lbl_va_status), "Voice: Ready", 0x4488AAU);
-              argus::set_label(id(lbl_va_banner), "Voice: Ready (Okay Nabu)", 0x00D1FFU);
+              argus::set_label(id(lbl_va_status), "Voice: Ready", 0x988EB2U);
+              argus::set_label(id(lbl_va_banner), "Voice: Ready (Okay Nabu)", 0xC4B5FDU);
 
   on_client_disconnected:
     - if:
@@ -296,8 +296,8 @@ api:
               id: set_audio_pipeline_state
               lifecycle_state: "idle"
           - lambda: |-
-              argus::set_label(id(lbl_va_status), "Voice: Disconnected", 0x4488AAU);
-              argus::set_label(id(lbl_va_banner), "Voice: Disconnected (No HA)", 0xFF5555U);
+              argus::set_label(id(lbl_va_status), "Voice: Disconnected", 0x988EB2U);
+              argus::set_label(id(lbl_va_banner), "Voice: Disconnected (No HA)", 0xEF4444U);
           - script.execute: script_refresh_temp_ui
           - script.execute: script_refresh_climate_status
           - script.execute: update_media_display
@@ -549,28 +549,28 @@ lvgl:
       shadow_width: 0
   style_definitions:
     - id: hud_card
-      bg_color: 0x181818
-      border_color: 0x2A2A2A
+      bg_color: 0x1D1A27
+      border_color: 0x453D5C
       border_width: 1
-      radius: 4
+      radius: 6
       pad_all: 0
     - id: hud_hdr
       text_font: font_header
-      text_color: 0x00D1FF
+      text_color: 0xB49BF0
     - id: hud_data
       text_font: font_data
-      text_color: 0xFFFFFF
+      text_color: 0xEDE9F8
     - id: hud_data_dim
       text_font: font_data
-      text_color: 0x88AAFF
+      text_color: 0x988EB2
     - id: hud_top_btn
-      border_width: 1
+      border_width: 2
       radius: 6
     - id: hud_mini_btn
-      bg_color: 0x222222
-      border_color: 0x00D1FF
+      bg_color: 0x14121B
+      border_color: 0xB49BF0
       border_width: 1
-      radius: 3
+      radius: 4
       pad_all: 0
   pages:
     - !include ../UI/canvas.yaml

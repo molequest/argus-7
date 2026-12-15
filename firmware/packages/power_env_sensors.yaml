@@ -561,7 +561,7 @@ script:
       - media_player.stop: argus_media_player
       - speaker.stop: announcement_resampler
       - speaker.stop: media_resampler
-      - lambda: 'argus::set_label(id(lbl_va_status), "System: Off", 0xFF4444U);'
+      - lambda: 'argus::set_label(id(lbl_va_status), "System: Off", 0xEF4444U);'
       - delay: 250ms
       - lambda: "argus::stc8_write(id(bus_a), 249U);"
       - light.turn_off: display_backlight
@@ -596,7 +596,7 @@ script:
       - media_player.stop: argus_media_player
       - lvgl.resume:
       - lambda: |-
-          argus::set_label(id(lbl_va_status), "System: Restarting...", 0xFF4444U);
+          argus::set_label(id(lbl_va_status), "System: Restarting...", 0xEF4444U);
           argus::stc8_write(id(bus_a), 249U, "reboot_amp_mute");
       - light.turn_off: display_backlight
       - button.press: btn_restart_hub

@@ -142,7 +142,7 @@ binary_sensor:
                 const bool close = id(radar_close_interaction).state;
                 const char *txt = !occupied ? "Presence: CLEAR"
                     : (close ? "Presence: DETECTED [INTERACT]" : "Presence: DETECTED [FAR]");
-                const uint32_t col = close ? 0x00D1FFU : (occupied ? 0x00FF88U : 0xFF5555U);
+                const uint32_t col = close ? 0xC4B5FDU : (occupied ? 0x4ADE80U : 0xEF4444U);
                 argus::set_label(id(lbl_occ), txt, col);
     on_press:
       - if:
@@ -272,7 +272,7 @@ interval:
             }
             if (id(page_hud)->is_showing() && !s_hud_fault_shown) {
               s_hud_fault_shown = true;
-              argus::set_label(id(lbl_occ), "Presence: OFFLINE (FAULT)", 0xFF4444U);
+              argus::set_label(id(lbl_occ), "Presence: OFFLINE (FAULT)", 0xEF4444U);
               if (id(lbl_radar_targets) != nullptr) lv_label_set_text(id(lbl_radar_targets), "Targets: OFFLINE");
               if (id(lbl_radar_t1) != nullptr) lv_label_set_text(id(lbl_radar_t1), "T1: NO SIGNAL");
               if (id(lbl_radar_t2) != nullptr) lv_label_set_text(id(lbl_radar_t2), "T2: NO SIGNAL");
