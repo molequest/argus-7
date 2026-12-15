@@ -151,7 +151,7 @@ esphome:
                 - not: micro_wake_word.is_running
             then:
               - micro_wake_word.start:
-              - lambda: 'argus::set_label(id(lbl_va_status), "State: Ready (Idle)", 0x988EB2U);'
+              - lambda: 'argus::set_label(id(lbl_va_status), "State: Ready", 0x988EB2U);'
             else:
               - lambda: 'argus::set_label(id(lbl_va_status), "State: Disconnected", 0x988EB2U);'
 
@@ -272,7 +272,7 @@ api:
           - script.execute: script_rearm_wake_word
           - lambda: |-
               argus::set_label(id(lbl_va_status), "Voice: Ready", 0x988EB2U);
-              argus::set_label(id(lbl_va_banner), "Voice: Ready (Okay Nabu)", 0xC4B5FDU);
+              argus::set_label(id(lbl_va_banner), "Voice: Ready", 0xC4B5FDU);
 
   on_client_disconnected:
     - if:
@@ -297,7 +297,7 @@ api:
               lifecycle_state: "idle"
           - lambda: |-
               argus::set_label(id(lbl_va_status), "Voice: Disconnected", 0x988EB2U);
-              argus::set_label(id(lbl_va_banner), "Voice: Disconnected (No HA)", 0xEF4444U);
+              argus::set_label(id(lbl_va_banner), "Voice: Disconnected", 0xEF4444U);
           - script.execute: script_refresh_temp_ui
           - script.execute: script_refresh_climate_status
           - script.execute: update_media_display
@@ -524,6 +524,8 @@ globals:
   # room, and the room that the warmth and color panel controls
   - { id: g_room_bri_pct, type: "int[6]", restore_value: no, initial_value: '{-1, -1, -1, -1, -1, -1}' }
   - { id: g_room_warmth_val, type: "int[6]", restore_value: no, initial_value: '{50, 50, 50, 50, 50, 50}' }
+  - { id: g_room_rgb, type: "uint32_t[6]", restore_value: no, initial_value: '{0xFFFFFFU, 0xFFFFFFU, 0xFFFFFFU, 0xFFFFFFU, 0xFFFFFFU, 0xFFFFFFU}' }
+  - { id: g_room_has_rgb, type: "bool[6]", restore_value: no, initial_value: '{false, false, false, false, false, false}' }
   - { id: g_light_detail_room, type: int, restore_value: no, initial_value: '1' }
   - { id: g_time_is_24hr, type: bool, restore_value: yes, initial_value: 'false' }
 

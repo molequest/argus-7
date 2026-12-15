@@ -270,9 +270,9 @@ script:
             if (cur_usb && !cur_chg) {
               argus::set_label(id(lbl_sys_pwr), "Power: USB", 0x4ADE80U);
             } else if (cur_usb) {
-              argus::set_label(id(lbl_sys_pwr), str_sprintf("Power: CHG %d%% (%.2fV)", cur_pct, vbat).c_str(), 0x4ADE80U);
+              argus::set_label(id(lbl_sys_pwr), str_sprintf("Power: CHG %d%% %.2fV", cur_pct, vbat).c_str(), 0x4ADE80U);
             } else {
-              argus::set_label(id(lbl_sys_pwr), str_sprintf("Power: BAT %d%% (%.2fV)", cur_pct, vbat).c_str(),
+              argus::set_label(id(lbl_sys_pwr), str_sprintf("Power: BAT %d%% %.2fV", cur_pct, vbat).c_str(),
                                (cur_pct < 20) ? 0xEF4444U : 0xEDE9F8U);
             }
           }
@@ -452,8 +452,8 @@ script:
             const float disp_out = is_f ? ((outdoor_c * 1.8f) + 32.0f) : outdoor_c;
             argus::set_text_cached(id(weatherTempLabel), s_last_w_temp, str_sprintf("%.0f°", disp_out));
             argus::set_text_cached(id(lbl_weather), s_last_hud_w,
-                str_sprintf("Outdoor: %.1f %s (%s)%s", disp_out, is_f ? "F" : "C",
-                            cond_norm.c_str(), id(ha_connected_status).state ? "" : " (Offline)"));
+                str_sprintf("Outdoor: %.1f %s %s%s", disp_out, is_f ? "F" : "C",
+                            cond_norm.c_str(), id(ha_connected_status).state ? "" : " Offline"));
           } else {
             argus::set_text_cached(id(weatherTempLabel), s_last_w_temp, "--°");
             argus::set_text_cached(id(lbl_weather), s_last_hud_w, "Outdoor: Waiting...");
@@ -547,7 +547,26 @@ script:
             s_last_unit_btn = cur_unit_btn;
             argus::style_toggle_pair(is_f ? id(fahrenheitButton) : id(celsiusButton),
                                      is_f ? id(celsiusButton) : id(fahrenheitButton));
-            argus::set_label(id(lbl_unit_btn), is_f ? "[ F ]" : "[ C ]", is_f ? 0xE5C07BU : 0xC4B5FDU);
+            argus::set_label(id(lbl_unit_btn), is_f ? "F" : "C", is_f ? 0xE5C07BU : 0xC4B5FDU);
+          }
+
+          static const int kPresetF[3] = {67, 70, 72};
+          lv_obj_t *preset_btns[3] = {id(climatePreset1Button), id(climatePreset2Button), id(climatePreset3Button)};
+          lv_obj_t *preset_lbls[3] = {id(climatePreset1Label), id(climatePreset2Label), id(climatePreset3Label)};
+          const std::string clim_mode = id(ha_climate_mode).has_state() ? id(ha_climate_mode).state : "";
+          const bool clim_on = !clim_mode.empty() && clim_mode != "off" && clim_mode != "unknown" && clim_mode != "unavailable";
+          for (int i = 0; i < 3; ++i) {
+            const int p_val = is_f ? kPresetF[i] : static_cast<int>(roundf((static_cast<float>(kPresetF[i]) - 32.0f) / 1.8f));
+            if (preset_lbls[i] != nullptr) {
+              char p_buf[8];
+              snprintf(p_buf, sizeof(p_buf), "%d°", p_val);
+              argus::set_text_if_changed(preset_lbls[i], p_buf);
+            }
+            if (preset_btns[i] != nullptr) {
+              const bool active = clim_on && (shown == p_val);
+              lv_obj_set_style_bg_color(preset_btns[i], lv_color_hex(active ? 0x8E7CC3U : 0x1E1F24U), LV_PART_MAIN);
+              lv_obj_set_style_border_color(preset_btns[i], lv_color_hex(active ? 0x8E7CC3U : 0x7C8294U), LV_PART_MAIN);
+            }
           }
 
           static std::string s_last_house_temp;
@@ -727,11 +746,30 @@ script:
           }
           const bool eco_hidden = eco_name.empty() || normal_name.empty();
           if (id(climateModeButton) != nullptr) {
-            lv_obj_set_y(id(climateModeButton), eco_hidden ? 216 : 188);
+            lv_obj_set_y(id(climateModeButton), eco_hidden ? 212 : 184);
           }
           if (id(climateEcoButton) != nullptr) {
             lv_obj_set_hidden(id(climateEcoButton), eco_hidden);
             lv_obj_set_style_bg_color(id(climateEcoButton), lv_color_hex(eco ? 0x8E7CC3U : 0x1E1F24U), LV_PART_MAIN);
+          }
+          uint32_t dial_col = 0x8E7CC3U;
+          if (!known || off) dial_col = 0x3A3E4BU;
+          else if (action == "heating" || action == "preheating") dial_col = 0xFB923CU;
+          else if (action == "cooling") dial_col = 0xC4B5FDU;
+          else if (eco) dial_col = 0x22C55EU;
+          static uint32_t s_last_dial_col = 0U;
+          if (id(temperatureArc_1) != nullptr && s_last_dial_col != dial_col) {
+            s_last_dial_col = dial_col;
+            lv_obj_set_style_arc_color(id(temperatureArc_1), lv_color_hex(dial_col), LV_PART_INDICATOR);
+          }
+          if (!known || off) {
+            lv_obj_t *preset_btns[3] = {id(climatePreset1Button), id(climatePreset2Button), id(climatePreset3Button)};
+            for (lv_obj_t *pb : preset_btns) {
+              if (pb != nullptr) {
+                lv_obj_set_style_bg_color(pb, lv_color_hex(0x1E1F24U), LV_PART_MAIN);
+                lv_obj_set_style_border_color(pb, lv_color_hex(0x7C8294U), LV_PART_MAIN);
+              }
+            }
           }
 
   # Room and zone lighting dispatchers and sync helpers
@@ -747,9 +785,18 @@ script:
                                id(room4_toggle), id(room5_toggle), id(room6_toggle)};
           lv_obj_t *lbls[6] = {id(room1_toggle_label), id(room2_toggle_label), id(room3_toggle_label),
                                id(room4_toggle_label), id(room5_toggle_label), id(room6_toggle_label)};
+          lv_obj_t *sliders[6] = {id(room1_brightness), id(room2_brightness), id(room3_brightness),
+                                  id(room4_brightness), id(room5_brightness), id(room6_brightness)};
+          lv_obj_t *more_btns[6] = {id(room1_more), id(room2_more), id(room3_more),
+                                    id(room4_more), id(room5_more), id(room6_more)};
+          lv_obj_t *more_icons[6] = {id(room1_more_icon), id(room2_more_icon), id(room3_more_icon),
+                                     id(room4_more_icon), id(room5_more_icon), id(room6_more_icon)};
           lv_obj_t *btn = btns[room - 1];
           if (btn == nullptr) return;
-          argus::set_room_state(lbls[room - 1], lv_obj_has_state(btn, LV_STATE_CHECKED), id(g_room_bri_pct)[room - 1]);
+          const bool on = lv_obj_has_state(btn, LV_STATE_CHECKED);
+          argus::set_room_state(lbls[room - 1], on, id(g_room_bri_pct)[room - 1]);
+          argus::style_room_color_swatch(more_btns[room - 1], more_icons[room - 1], sliders[room - 1],
+                                         on, id(g_room_has_rgb)[room - 1], id(g_room_rgb)[room - 1]);
       - if:
           condition:
             api.connected:
@@ -800,7 +847,26 @@ script:
       room: int
       pct: int
     then:
-      - lambda: "if (room >= 1 && room <= 6) id(g_pending_room_bri)[room - 1] = pct;"
+      - lambda: |-
+          if (room >= 1 && room <= 6) {
+            const int idx = room - 1;
+            id(g_pending_room_bri)[idx] = pct;
+            id(g_room_bri_pct)[idx] = pct;
+            lv_obj_t *btns[6] = {id(room1_toggle), id(room2_toggle), id(room3_toggle),
+                                 id(room4_toggle), id(room5_toggle), id(room6_toggle)};
+            lv_obj_t *lbls[6] = {id(room1_toggle_label), id(room2_toggle_label), id(room3_toggle_label),
+                                 id(room4_toggle_label), id(room5_toggle_label), id(room6_toggle_label)};
+            lv_obj_t *sliders[6] = {id(room1_brightness), id(room2_brightness), id(room3_brightness),
+                                    id(room4_brightness), id(room5_brightness), id(room6_brightness)};
+            lv_obj_t *more_btns[6] = {id(room1_more), id(room2_more), id(room3_more),
+                                      id(room4_more), id(room5_more), id(room6_more)};
+            lv_obj_t *more_icons[6] = {id(room1_more_icon), id(room2_more_icon), id(room3_more_icon),
+                                       id(room4_more_icon), id(room5_more_icon), id(room6_more_icon)};
+            argus::set_checked(btns[idx], true);
+            argus::set_room_state(lbls[idx], true, pct);
+            argus::style_room_color_swatch(more_btns[idx], more_icons[idx], sliders[idx],
+                                           true, id(g_room_has_rgb)[idx], id(g_room_rgb)[idx]);
+          }
       - delay: 100ms
       - lambda: |-
           for (int i = 0; i < 6; ++i) {
@@ -856,6 +922,33 @@ script:
       room: int
       color_idx: int
     then:
+      - lambda: |-
+          if (room >= 1 && room <= 6 && color_idx >= 0 && color_idx < 7) {
+            static constexpr uint32_t kHex[7] = {
+              0xFFE600U, 0xFF1E1EU, 0xFF69B4U, 0xA020F0U, 0x0096FFU, 0x00E664U, 0xFFFFFFU
+            };
+            const int idx = room - 1;
+            id(g_room_has_rgb)[idx] = true;
+            id(g_room_rgb)[idx] = kHex[color_idx];
+            lv_obj_t *btns[6] = {id(room1_toggle), id(room2_toggle), id(room3_toggle),
+                                 id(room4_toggle), id(room5_toggle), id(room6_toggle)};
+            lv_obj_t *lbls[6] = {id(room1_toggle_label), id(room2_toggle_label), id(room3_toggle_label),
+                                 id(room4_toggle_label), id(room5_toggle_label), id(room6_toggle_label)};
+            lv_obj_t *sliders[6] = {id(room1_brightness), id(room2_brightness), id(room3_brightness),
+                                    id(room4_brightness), id(room5_brightness), id(room6_brightness)};
+            lv_obj_t *more_btns[6] = {id(room1_more), id(room2_more), id(room3_more),
+                                      id(room4_more), id(room5_more), id(room6_more)};
+            lv_obj_t *more_icons[6] = {id(room1_more_icon), id(room2_more_icon), id(room3_more_icon),
+                                       id(room4_more_icon), id(room5_more_icon), id(room6_more_icon)};
+            argus::set_checked(btns[idx], true);
+            argus::set_room_state(lbls[idx], true, id(g_room_bri_pct)[idx]);
+            argus::style_room_color_swatch(more_btns[idx], more_icons[idx], sliders[idx], true, true, kHex[color_idx]);
+            lv_obj_t *color_btns[7] = {
+              id(lightDetailColor0), id(lightDetailColor1), id(lightDetailColor2), id(lightDetailColor3),
+              id(lightDetailColor4), id(lightDetailColor5), id(lightDetailColor6)
+            };
+            argus::highlight_color_presets(color_btns, true, true, kHex[color_idx]);
+          }
       - if:
           condition:
             api.connected:
@@ -874,10 +967,15 @@ script:
                     };
                     return std::string((color_idx >= 0 && color_idx < 7) ? kRgb[color_idx] : "[255, 255, 255]");
 
-  - id: sync_all_lights_ui
-    mode: restart
+  - id: sync_room_tile
+    mode: queued
+    max_runs: 12
+    parameters:
+      room: int
     then:
       - lambda: |-
+          if (room < 1 || room > 6) return;
+          const int idx = room - 1;
           esphome::homeassistant::HomeassistantBinarySensor *rooms[6] = {
             id(ha_light_room1), id(ha_light_room2), id(ha_light_room3),
             id(ha_light_room4), id(ha_light_room5), id(ha_light_room6)
@@ -886,16 +984,97 @@ script:
                                id(room4_toggle), id(room5_toggle), id(room6_toggle)};
           lv_obj_t *lbls[6] = {id(room1_toggle_label), id(room2_toggle_label), id(room3_toggle_label),
                                id(room4_toggle_label), id(room5_toggle_label), id(room6_toggle_label)};
+          lv_obj_t *sliders[6] = {id(room1_brightness), id(room2_brightness), id(room3_brightness),
+                                  id(room4_brightness), id(room5_brightness), id(room6_brightness)};
+          lv_obj_t *more_btns[6] = {id(room1_more), id(room2_more), id(room3_more),
+                                    id(room4_more), id(room5_more), id(room6_more)};
+          lv_obj_t *more_icons[6] = {id(room1_more_icon), id(room2_more_icon), id(room3_more_icon),
+                                     id(room4_more_icon), id(room5_more_icon), id(room6_more_icon)};
+          lv_obj_t *btn = btns[idx];
+          if (btn == nullptr) return;
+          const bool on = rooms[idx]->has_state() ? rooms[idx]->state : lv_obj_has_state(btn, LV_STATE_CHECKED);
+          argus::set_checked(btn, on);
+          const int pct = id(g_room_bri_pct)[idx];
+          argus::set_room_state(lbls[idx], on, pct);
+          lv_obj_t *slider = sliders[idx];
+          if (on && pct > 0 && slider != nullptr && !lv_obj_has_state(slider, LV_STATE_PRESSED) &&
+              id(g_pending_room_bri)[idx] < 0 && lv_slider_get_value(slider) != pct) {
+            lv_slider_set_value(slider, pct, LV_ANIM_OFF);
+          }
+          argus::style_room_color_swatch(more_btns[idx], more_icons[idx], slider,
+                                         on, id(g_room_has_rgb)[idx], id(g_room_rgb)[idx]);
+          if (id(lightDetailBackdrop) != nullptr && !lv_obj_is_hidden(id(lightDetailBackdrop)) &&
+              id(g_light_detail_room) == room) {
+            if (id(lightDetailWarmth) != nullptr && !lv_obj_has_state(id(lightDetailWarmth), LV_STATE_PRESSED) &&
+                id(g_pending_room_warmth)[idx] < 0) {
+              lv_slider_set_value(id(lightDetailWarmth), id(g_room_warmth_val)[idx], LV_ANIM_OFF);
+            }
+            lv_obj_t *color_btns[7] = {
+              id(lightDetailColor0), id(lightDetailColor1), id(lightDetailColor2), id(lightDetailColor3),
+              id(lightDetailColor4), id(lightDetailColor5), id(lightDetailColor6)
+            };
+            argus::highlight_color_presets(color_btns, on, id(g_room_has_rgb)[idx], id(g_room_rgb)[idx]);
+          }
+
+  - id: sync_all_lights_ui
+    mode: restart
+    then:
+      - lambda: |-
+          esphome::homeassistant::HomeassistantBinarySensor *rooms[6] = {
+            id(ha_light_room1), id(ha_light_room2), id(ha_light_room3),
+            id(ha_light_room4), id(ha_light_room5), id(ha_light_room6)
+          };
+          esphome::homeassistant::HomeassistantSensor *bris[6] = {
+            id(ha_light_room1_bri), id(ha_light_room2_bri), id(ha_light_room3_bri),
+            id(ha_light_room4_bri), id(ha_light_room5_bri), id(ha_light_room6_bri)
+          };
+          esphome::homeassistant::HomeassistantSensor *kelvins[6] = {
+            id(ha_light_room1_kelvin), id(ha_light_room2_kelvin), id(ha_light_room3_kelvin),
+            id(ha_light_room4_kelvin), id(ha_light_room5_kelvin), id(ha_light_room6_kelvin)
+          };
+          esphome::homeassistant::HomeassistantTextSensor *rgbs[6] = {
+            id(ha_light_room1_rgb), id(ha_light_room2_rgb), id(ha_light_room3_rgb),
+            id(ha_light_room4_rgb), id(ha_light_room5_rgb), id(ha_light_room6_rgb)
+          };
+          lv_obj_t *btns[6] = {id(room1_toggle), id(room2_toggle), id(room3_toggle),
+                               id(room4_toggle), id(room5_toggle), id(room6_toggle)};
+          lv_obj_t *lbls[6] = {id(room1_toggle_label), id(room2_toggle_label), id(room3_toggle_label),
+                               id(room4_toggle_label), id(room5_toggle_label), id(room6_toggle_label)};
+          lv_obj_t *sliders[6] = {id(room1_brightness), id(room2_brightness), id(room3_brightness),
+                                  id(room4_brightness), id(room5_brightness), id(room6_brightness)};
+          lv_obj_t *more_btns[6] = {id(room1_more), id(room2_more), id(room3_more),
+                                    id(room4_more), id(room5_more), id(room6_more)};
+          lv_obj_t *more_icons[6] = {id(room1_more_icon), id(room2_more_icon), id(room3_more_icon),
+                                     id(room4_more_icon), id(room5_more_icon), id(room6_more_icon)};
           for (int i = 0; i < 6; ++i) {
+            if (bris[i]->has_state() && !std::isnan(bris[i]->state)) {
+              id(g_room_bri_pct)[i] = std::clamp(static_cast<int>(roundf(bris[i]->state * 100.0f / 255.0f)), 1, 100);
+            }
+            if (kelvins[i]->has_state() && !std::isnan(kelvins[i]->state) && kelvins[i]->state > 0.0f) {
+              id(g_room_warmth_val)[i] = argus::kelvin_to_warmth(kelvins[i]->state);
+            }
+            if (rgbs[i]->has_state()) {
+              uint32_t hex = 0xFFFFFFU;
+              id(g_room_has_rgb)[i] = argus::parse_ha_rgb(rgbs[i]->state, hex);
+              if (id(g_room_has_rgb)[i]) id(g_room_rgb)[i] = hex;
+            }
             if (rooms[i]->has_state() && btns[i] != nullptr && lbls[i] != nullptr) {
               const bool st = rooms[i]->state;
+              const int pct = id(g_room_bri_pct)[i];
               argus::set_checked(btns[i], st);
-              argus::set_room_state(lbls[i], st, id(g_room_bri_pct)[i]);
+              argus::set_room_state(lbls[i], st, pct);
+              if (st && pct > 0 && sliders[i] != nullptr && !lv_obj_has_state(sliders[i], LV_STATE_PRESSED) &&
+                  id(g_pending_room_bri)[i] < 0 && lv_slider_get_value(sliders[i]) != pct) {
+                lv_slider_set_value(sliders[i], pct, LV_ANIM_OFF);
+              }
+              argus::style_room_color_swatch(more_btns[i], more_icons[i], sliders[i],
+                                             st, id(g_room_has_rgb)[i], id(g_room_rgb)[i]);
             }
           }
 
   - id: sync_room_ui
-    mode: restart
+    mode: queued
+    max_runs: 6
     parameters:
       room: int
       state: bool
@@ -904,11 +1083,10 @@ script:
           if (room < 1 || room > 6) return;
           lv_obj_t *btns[6] = {id(room1_toggle), id(room2_toggle), id(room3_toggle),
                                id(room4_toggle), id(room5_toggle), id(room6_toggle)};
-          lv_obj_t *lbls[6] = {id(room1_toggle_label), id(room2_toggle_label), id(room3_toggle_label),
-                               id(room4_toggle_label), id(room5_toggle_label), id(room6_toggle_label)};
-          lv_obj_t *btn = btns[room - 1], *lbl = lbls[room - 1];
-          if (lbl == nullptr || !argus::set_checked(btn, state)) return;
-          argus::set_room_state(lbl, state, id(g_room_bri_pct)[room - 1]);
+          argus::set_checked(btns[room - 1], state);
+      - script.execute:
+          id: sync_room_tile
+          room: !lambda "return room;"
 
   # Brightness from Home Assistant. The slider follows it unless a finger is on it.
   - id: sync_room_brightness
@@ -922,20 +1100,44 @@ script:
           if (room < 1 || room > 6) return;
           const int pct = std::isnan(bri) ? -1 : std::clamp(static_cast<int>(roundf(bri * 100.0f / 255.0f)), 1, 100);
           id(g_room_bri_pct)[room - 1] = pct;
-          lv_obj_t *sliders[6] = {id(room1_brightness), id(room2_brightness), id(room3_brightness),
-                                  id(room4_brightness), id(room5_brightness), id(room6_brightness)};
-          lv_obj_t *btns[6] = {id(room1_toggle), id(room2_toggle), id(room3_toggle),
-                               id(room4_toggle), id(room5_toggle), id(room6_toggle)};
-          lv_obj_t *lbls[6] = {id(room1_toggle_label), id(room2_toggle_label), id(room3_toggle_label),
-                               id(room4_toggle_label), id(room5_toggle_label), id(room6_toggle_label)};
-          lv_obj_t *slider = sliders[room - 1];
-          if (pct > 0 && slider != nullptr && !lv_obj_has_state(slider, LV_STATE_PRESSED) &&
-              id(g_pending_room_bri)[room - 1] < 0 && lv_slider_get_value(slider) != pct) {
-            lv_slider_set_value(slider, pct, LV_ANIM_OFF);
+      - script.execute:
+          id: sync_room_tile
+          room: !lambda "return room;"
+
+  - id: sync_room_warmth
+    mode: queued
+    max_runs: 6
+    parameters:
+      room: int
+      kelvin: float
+    then:
+      - lambda: |-
+          if (room < 1 || room > 6 || std::isnan(kelvin) || kelvin <= 0.0f) return;
+          const int idx = room - 1;
+          id(g_room_warmth_val)[idx] = argus::kelvin_to_warmth(kelvin);
+          if (id(lightDetailBackdrop) != nullptr && !lv_obj_is_hidden(id(lightDetailBackdrop)) &&
+              id(g_light_detail_room) == room && id(lightDetailWarmth) != nullptr &&
+              !lv_obj_has_state(id(lightDetailWarmth), LV_STATE_PRESSED) &&
+              id(g_pending_room_warmth)[idx] < 0) {
+            lv_slider_set_value(id(lightDetailWarmth), id(g_room_warmth_val)[idx], LV_ANIM_OFF);
           }
-          if (btns[room - 1] != nullptr) {
-            argus::set_room_state(lbls[room - 1], lv_obj_has_state(btns[room - 1], LV_STATE_CHECKED), pct);
-          }
+
+  - id: sync_room_color
+    mode: queued
+    max_runs: 6
+    parameters:
+      room: int
+      rgb: string
+    then:
+      - lambda: |-
+          if (room < 1 || room > 6) return;
+          const int idx = room - 1;
+          uint32_t hex = 0xFFFFFFU;
+          id(g_room_has_rgb)[idx] = argus::parse_ha_rgb(rgb, hex);
+          if (id(g_room_has_rgb)[idx]) id(g_room_rgb)[idx] = hex;
+      - script.execute:
+          id: sync_room_tile
+          room: !lambda "return room;"
 
   # Opens the warmth and color panel for one room
   - id: script_open_light_detail
@@ -946,11 +1148,20 @@ script:
       - lambda: |-
           if (room < 1 || room > 6 || id(lightDetailBackdrop) == nullptr) return;
           id(g_light_detail_room) = room;
+          const int idx = room - 1;
           lv_obj_t *names[6] = {id(room1_name), id(room2_name), id(room3_name),
                                 id(room4_name), id(room5_name), id(room6_name)};
-          if (names[room - 1] != nullptr) {
-            lv_label_set_text(id(lightDetailTitle), lv_label_get_text(names[room - 1]));
+          lv_obj_t *btns[6] = {id(room1_toggle), id(room2_toggle), id(room3_toggle),
+                               id(room4_toggle), id(room5_toggle), id(room6_toggle)};
+          if (names[idx] != nullptr) {
+            lv_label_set_text(id(lightDetailTitle), lv_label_get_text(names[idx]));
           }
           // Set the slider without its value event, so opening the panel sends nothing
-          lv_slider_set_value(id(lightDetailWarmth), id(g_room_warmth_val)[room - 1], LV_ANIM_OFF);
+          lv_slider_set_value(id(lightDetailWarmth), id(g_room_warmth_val)[idx], LV_ANIM_OFF);
+          const bool on = (btns[idx] != nullptr) && lv_obj_has_state(btns[idx], LV_STATE_CHECKED);
+          lv_obj_t *color_btns[7] = {
+            id(lightDetailColor0), id(lightDetailColor1), id(lightDetailColor2), id(lightDetailColor3),
+            id(lightDetailColor4), id(lightDetailColor5), id(lightDetailColor6)
+          };
+          argus::highlight_color_presets(color_btns, on, id(g_room_has_rgb)[idx], id(g_room_rgb)[idx]);
           lv_obj_set_hidden(id(lightDetailBackdrop), false);
