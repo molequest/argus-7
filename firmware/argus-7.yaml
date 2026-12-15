@@ -132,7 +132,6 @@ esphome:
         - script.execute: update_media_display
         - script.execute: script_refresh_climate_status
         - script.execute: sync_all_lights_ui
-        - script.execute: sync_lights_header
         - script.execute: script_refresh_temp_ui
         - script.execute: script_sync_ww_cutoff
         # 30 s on the first boot only. The radar keeps a timeout set in Home Assistant across reboots.
@@ -545,6 +544,9 @@ lvgl:
   color_depth: 16
   buffer_size: 25%
   update_interval: 33ms
+  theme:
+    button:
+      shadow_width: 0
   style_definitions:
     - id: hud_card
       bg_color: 0x181818
