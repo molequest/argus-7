@@ -343,7 +343,7 @@ script:
 
           if (is_f != (s_last_is_f == 1)) {
             s_last_is_f = is_f ? 1 : 0;
-            lv_obj_t *arcs[3] = {id(temperatureArc_1), id(actTempArc), id(actTempArc_1)};
+            lv_obj_t *arcs[2] = {id(temperatureArc_1), id(actTempArc)};
             for (lv_obj_t *a : arcs) {
               if (a != nullptr) lv_arc_set_range(a, min_range, max_range);
             }
@@ -391,14 +391,11 @@ script:
               snprintf(act_buf, sizeof(act_buf), "%.0f°", disp_act);
               if (id(actTempDisplayLabel) != nullptr) lv_label_set_text(id(actTempDisplayLabel), act_buf);
               if (id(actTempArc) != nullptr) lv_arc_set_value(id(actTempArc), act_val);
-              if (id(actTempDisplayLabel_1) != nullptr) lv_label_set_text(id(actTempDisplayLabel_1), act_buf);
-              if (id(actTempArc_1) != nullptr) lv_arc_set_value(id(actTempArc_1), act_val);
             }
             argus::set_text_if_changed(id(lbl_temp), str_sprintf(is_f ? "Temp: %.1f F" : "Temp: %.1f C", disp_act).c_str());
           } else if (s_last_act_arc != -998) {
             s_last_act_arc = -998;
             if (id(actTempDisplayLabel) != nullptr) lv_label_set_text(id(actTempDisplayLabel), "--");
-            if (id(actTempDisplayLabel_1) != nullptr) lv_label_set_text(id(actTempDisplayLabel_1), "--");
             argus::set_text_if_changed(id(lbl_temp), is_f ? "Temp: --.- F" : "Temp: --.- C");
           }
 
@@ -411,14 +408,11 @@ script:
               snprintf(hbuf, sizeof(hbuf), "%.0f%%", hum);
               if (id(humidityDisplayLabel) != nullptr) lv_label_set_text(id(humidityDisplayLabel), hbuf);
               if (id(humidityArc) != nullptr) lv_arc_set_value(id(humidityArc), arc_hum);
-              if (id(humidityDisplayLabel_1) != nullptr) lv_label_set_text(id(humidityDisplayLabel_1), hbuf);
-              if (id(humidityArc_1) != nullptr) lv_arc_set_value(id(humidityArc_1), arc_hum);
             }
             argus::set_text_if_changed(id(lbl_hum), str_sprintf("Humidity: %.1f%%", hum).c_str());
           } else if (s_last_hum_arc != -998) {
             s_last_hum_arc = -998;
             if (id(humidityDisplayLabel) != nullptr) lv_label_set_text(id(humidityDisplayLabel), "--%");
-            if (id(humidityDisplayLabel_1) != nullptr) lv_label_set_text(id(humidityDisplayLabel_1), "--%");
             argus::set_text_if_changed(id(lbl_hum), "Humidity: --.-%");
           }
 
@@ -541,6 +535,17 @@ script:
           row(id(weatherUvLabel), s_last_w_uv, has_val(id(ha_weather_uv)), str_sprintf("UV %.0f", id(ha_weather_uv).state));
           row(id(weatherCloudLabel), s_last_w_cld, has_val(id(ha_weather_clouds)),
               str_sprintf("Clouds %.0f%%", id(ha_weather_clouds).state));
+
+          // Today's high and low share one row. A missing value shows as "--".
+          static std::string s_last_w_hl;
+          auto day_temp = [&](esphome::sensor::Sensor *sens) -> std::string {
+            if (!has_val(sens)) return "--°";
+            const float c = argus::to_celsius(sens->state, "${weather_temp_unit}");
+            return str_sprintf("%.0f°", is_f ? ((c * 1.8f) + 32.0f) : c);
+          };
+          const bool have_hl = has_val(id(ha_weather_high)) || has_val(id(ha_weather_low));
+          row(id(weatherHighLowLabel), s_last_w_hl, have_hl,
+              "High " + day_temp(id(ha_weather_high)) + " / Low " + day_temp(id(ha_weather_low)));
 
           const int cur_unit_btn = is_f ? 1 : 0;
           if (cur_unit_btn != s_last_unit_btn) {

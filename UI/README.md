@@ -20,9 +20,9 @@ This folder holds the LVGL pages, the code that connects them to sensors and Hom
 The display is 800x480 in its native orientation. GT911 touch is read every 16 ms.
 
 - **Home dashboard** (`canvas_1`) has four tabs:
-  - **HOME**: top row holds `ROOM` (temperature and humidity dials) and `WEATHER`. Bottom row holds full-width `NOW PLAYING` (`128x128` album art, CJK/Cyrillic/Vietnamese song and artist labels, previous/play-pause/next controls, and a volume slider). See [Weather card](#weather-card).
+  - **HOME**: top row holds the room temperature and humidity dials and `WEATHER`. Bottom row holds full-width `NOW PLAYING` (`128x128` album art, CJK/Cyrillic/Vietnamese song and artist labels, previous/play-pause/next controls, and a volume slider). See [Weather card](#weather-card).
   - **LIGHTS**: all six rooms on one page as two-column tiles (`room_tile.yaml`) with a switch, brightness slider, OFF/brightness readout, and a shared warmth and 7-color panel synced live from Home Assistant. See [Lights](#lights).
-  - **CLIMATE**: two-card layout pairing local room sensor dials on the left (`climateRoomCard`) with the house thermostat dial on the right (`climateThermostatCard`), featuring state-driven dial colors, `-` and `+` steppers, `67°F`/`70°F`/`72°F` (`19°C`/`21°C`/`22°C`) quick-target presets, mode cycling, and ECO toggle. See [Thermostat](#thermostat).
+  - **CLIMATE**: one full-width card (`climateThermostatCard`) with the house thermostat dial, state-driven dial colors, `-` and `+` steppers, `67°F`/`70°F`/`72°F` (`19°C`/`21°C`/`22°C`) quick-target presets, mode cycling, and ECO toggle. See [Thermostat](#thermostat).
   - **SETTINGS**: four cards for Display & Units (temperature and time units, auto brightness, sleep delay), Audio & Voice (speaker and wake-word switches, voice reply mode), Network (Wi-Fi, address, signal, Home Assistant link), and System (off, restart, diagnostics), synced live with Home Assistant entities.
 - A unified `46 px` bottom dock holds the clock on the left, the four tabs in the center, and the push-to-talk microphone button and battery status on the right. The battery icon shows the charge level while discharging, a bolt inside the battery while charging, and a plug with "USB" when no cell is fitted.
 - **Diagnostics** (`page_hud`) uses a dark purple terminal palette with a `DIAGNOSTICS` header, live clock, `HOME`/`OFF`/`RESTART` buttons, six uniform cards (`SYSTEM`, `RADAR`, `VOICE`, `ENVIRONMENT`, `NETWORK`, `AUDIO`), and a bottom voice/media status strip. It opens from SETTINGS > DIAGNOSTICS, or by voice ("show the debug screen").
@@ -57,7 +57,7 @@ Widget IDs follow the room number, for example `room3_toggle` and `room3_brightn
 
 ## Weather card
 
-The HOME weather card shows an icon and a name for the condition, the outdoor temperature, and "feels like". Next to that it lists humidity, wind with its direction, visibility, next sunrise or sunset (`sun_entity`), rain, UV and cloud cover. When Home Assistant has no dedicated feels-like sensor, the panel computes it from outdoor temperature, humidity and wind. A row appears only when data is available. Set the entities in `user_config.yaml`. Wind direction and visibility come from the weather entity's attributes.
+The HOME weather card shows an icon and the outdoor temperature, centered, with the condition name and "feels like" centered below. Next to that, left-aligned, it lists humidity, wind with its direction, visibility, next sunrise or sunset (`sun_entity`), rain, UV, cloud cover, and today's high and low as the last row. When Home Assistant has no dedicated feels-like sensor, the panel computes it from outdoor temperature, humidity and wind. A row appears only when data is available. Set the entities in `user_config.yaml`. Wind direction and visibility come from the weather entity's attributes.
 
 ## Fonts
 

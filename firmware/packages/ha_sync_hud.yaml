@@ -209,6 +209,20 @@ sensor:
     on_value: *refresh_temp
 
   - platform: homeassistant
+    id: ha_weather_high
+    entity_id: ${weather_high_entity}
+    internal: true
+    accuracy_decimals: 1
+    on_value: *refresh_temp
+
+  - platform: homeassistant
+    id: ha_weather_low
+    entity_id: ${weather_low_entity}
+    internal: true
+    accuracy_decimals: 1
+    on_value: *refresh_temp
+
+  - platform: homeassistant
     id: ha_outdoor_visibility
     entity_id: ${weather_entity}
     attribute: visibility

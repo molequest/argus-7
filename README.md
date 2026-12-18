@@ -37,9 +37,9 @@ flowchart LR
 ## Features
 
 - **Touch Dashboard (`HOME`, `LIGHTS`, `CLIMATE`, `SETTINGS`)**: Dark charcoal and lavender interface with a unified `46 px` bottom dock (live clock, navigation tabs, push-to-talk button, and battery/USB status).
-  - **HOME**: Local room temperature and humidity dials, outdoor weather card with dynamic detail rows, and a full-width `NOW PLAYING` bar with `128x128` album art, CJK/Cyrillic/Vietnamese track labels, transport controls, and volume slider.
+  - **HOME**: Local room temperature and humidity dials, outdoor weather card with dynamic detail rows and today's high and low, and a full-width `NOW PLAYING` bar with `128x128` album art, CJK/Cyrillic/Vietnamese track labels, transport controls, and volume slider.
   - **LIGHTS**: Six-room control grid synced live with Home Assistant for power state, brightness slider, RGB color tinting, warmth slider, and quick color presets.
-  - **CLIMATE**: Two-card layout pairing room sensor dials with a house thermostat dial (state-driven arc colors, `-`/`+` steppers, mode/ECO toggles, and `67°F`/`70°F`/`72°F` or `19°C`/`21°C`/`22°C` quick targets).
+  - **CLIMATE**: Full-width house thermostat dial (state-driven arc colors, `-`/`+` steppers, mode/ECO toggles, and `67°F`/`70°F`/`72°F` or `19°C`/`21°C`/`22°C` quick targets).
   - **SETTINGS**: Display units (`°F`/`°C`, 12/24h), auto-brightness, screen sleep timeout, speaker/wake-word switches, voice response mode, network status, and power controls.
 - **Diagnostics HUD**: High-contrast purple terminal view (`page_hud`) with six telemetry cards (`SYSTEM`, `RADAR`, `VOICE`, `ENVIRONMENT`, `NETWORK`, `AUDIO`) and a live voice/media status strip.
 - **Local Voice Pipeline**: Always-on `okay_nabu` wake word and bottom-dock push-to-talk trigger `-35 dB` media ducking during voice turns. Custom Home Assistant sentences control multi-room lighting (up to three rooms at once), thermostat, music playback, weather, units, and panel navigation without an LLM.
