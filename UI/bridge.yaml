@@ -789,6 +789,8 @@ script:
           if (btn == nullptr) return;
           const bool on = lv_obj_has_state(btn, LV_STATE_CHECKED);
           argus::set_room_state(lbls[room - 1], on, id(g_room_bri_pct)[room - 1]);
+          argus::set_room_slider(sliders[room - 1], on, id(g_room_bri_pct)[room - 1],
+                                 id(g_pending_room_bri)[room - 1]);
           argus::style_room_color_swatch(more_btns[room - 1], more_icons[room - 1], sliders[room - 1],
                                          on, id(g_room_has_rgb)[room - 1], id(g_room_rgb)[room - 1]);
       - if:
@@ -991,10 +993,7 @@ script:
           const int pct = id(g_room_bri_pct)[idx];
           argus::set_room_state(lbls[idx], on, pct);
           lv_obj_t *slider = sliders[idx];
-          if (on && pct > 0 && slider != nullptr && !lv_obj_has_state(slider, LV_STATE_PRESSED) &&
-              id(g_pending_room_bri)[idx] < 0 && lv_slider_get_value(slider) != pct) {
-            lv_slider_set_value(slider, pct, LV_ANIM_OFF);
-          }
+          argus::set_room_slider(slider, on, pct, id(g_pending_room_bri)[idx]);
           argus::style_room_color_swatch(more_btns[idx], more_icons[idx], slider,
                                          on, id(g_room_has_rgb)[idx], id(g_room_rgb)[idx]);
           lv_obj_t *tiles[6] = {id(room1_tile), id(room2_tile), id(room3_tile),
@@ -1060,10 +1059,7 @@ script:
               const int pct = id(g_room_bri_pct)[i];
               argus::set_checked(btns[i], st);
               argus::set_room_state(lbls[i], st, pct);
-              if (st && pct > 0 && sliders[i] != nullptr && !lv_obj_has_state(sliders[i], LV_STATE_PRESSED) &&
-                  id(g_pending_room_bri)[i] < 0 && lv_slider_get_value(sliders[i]) != pct) {
-                lv_slider_set_value(sliders[i], pct, LV_ANIM_OFF);
-              }
+              argus::set_room_slider(sliders[i], st, pct, id(g_pending_room_bri)[i]);
               argus::style_room_color_swatch(more_btns[i], more_icons[i], sliders[i],
                                              st, id(g_room_has_rgb)[i], id(g_room_rgb)[i]);
             }
@@ -1085,7 +1081,7 @@ script:
           id: sync_room_tile
           room: !lambda "return room;"
 
-  # Brightness from Home Assistant. The slider follows it unless a finger is on it.
+  # Brightness from Home Assistant. The slider follows it unless a finger is on it, and empties when the room is off.
   - id: sync_room_brightness
     mode: queued
     max_runs: 6

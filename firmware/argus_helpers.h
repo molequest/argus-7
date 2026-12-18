@@ -151,6 +151,15 @@ static inline void set_room_state(lv_obj_t *lbl, bool on, int pct) {
   set_label(lbl, buf, 0xE5C07BU);
 }
 
+// Room tile slider: the empty end while the room is off, or the brightness while on. It stays in place
+// when the brightness is unknown, a finger is on it, or a dragged value waits to be sent (pending >= 0).
+static inline void set_room_slider(lv_obj_t *slider, bool on, int pct, int pending) {
+  if (slider == nullptr || pending >= 0 || lv_obj_has_state(slider, LV_STATE_PRESSED)) return;
+  if (on && pct <= 0) return;
+  const int target = on ? pct : static_cast<int>(lv_slider_get_min_value(slider));
+  if (lv_slider_get_value(slider) != target) lv_slider_set_value(slider, target, LV_ANIM_OFF);
+}
+
 // Sets the text only when the label shows something else. Comparing with the label itself, not a
 // per-writer cache, stays right when more than one place writes the same label.
 static inline void set_text_if_changed(lv_obj_t *obj, const char *text) {
