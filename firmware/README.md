@@ -35,6 +35,7 @@ ESPHome firmware for the Elecrow CrowPanel Advance 7.0" V1.4 (ESP32-S3), built o
 | `micro_wake_word` | Ring buffer in internal RAM first. `ring_buffer_duration: 1s` in `packages/audio_voice_media.yaml` sets its length |
 | `micro_wake_word` | Drop microphone audio unless the component is detecting |
 | `micro_wake_word` | Hide `-Wmaybe-uninitialized` in `micro-opus` and `-Wshadow` in `esp-tflite-micro` |
+| `micro_wake_word` | Set `CMAKE_POLICY_VERSION_MINIMUM=3.10` for the build, because `esp-nn` and `esp-tflite-micro` ask for CMake 3.5 |
 
 ## Boot order
 
