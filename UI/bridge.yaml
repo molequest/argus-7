@@ -74,15 +74,9 @@ script:
 
           const bool spk_muted = id(g_speaker_muted);
           argus::set_checked(id(speakerSwitch), !spk_muted);
-          if (id(speakerIcon) != nullptr) {
-            lv_obj_set_style_text_color(id(speakerIcon), lv_color_hex(spk_muted ? 0xEF4444U : 0xFFFFFFU), LV_PART_MAIN);
-          }
 
           const bool mic_on = id(sw_wake_word).state;
           argus::set_checked(id(micSwitch), mic_on);
-          if (id(microphoneIcon) != nullptr) {
-            lv_obj_set_style_text_color(id(microphoneIcon), lv_color_hex(mic_on ? 0xFFFFFFU : 0xEF4444U), LV_PART_MAIN);
-          }
 
           if (id(voiceModeButtonLabel) != nullptr) {
             const std::string mode = id(sel_voice_response_mode).current_option();
@@ -567,11 +561,7 @@ script:
               snprintf(p_buf, sizeof(p_buf), "%d°", p_val);
               argus::set_text_if_changed(preset_lbls[i], p_buf);
             }
-            if (preset_btns[i] != nullptr) {
-              const bool active = clim_on && (shown == p_val);
-              lv_obj_set_style_bg_color(preset_btns[i], lv_color_hex(active ? 0x8E7CC3U : 0x1E1F24U), LV_PART_MAIN);
-              lv_obj_set_style_border_color(preset_btns[i], lv_color_hex(active ? 0x8E7CC3U : 0x7C8294U), LV_PART_MAIN);
-            }
+            argus::style_secondary_button(preset_btns[i], clim_on && (shown == p_val));
           }
 
   # Thermostat. Home Assistant stays the source of truth: the panel only shows its own value
@@ -708,18 +698,14 @@ script:
           };
 
           std::string status = "--";
-          uint32_t status_col = 0xA1A7B8U;
           if (!known) {
             status = api_apiserver_id->is_connected() ? "NO THERMOSTAT" : "OFFLINE";
           } else if (off) {
             status = "OFF";
-            status_col = 0x7C8294U;
           } else if (action == "heating" || action == "preheating") {
             status = "HEATING";
-            status_col = 0xFB923CU;
           } else if (action == "cooling") {
             status = "COOLING";
-            status_col = 0xC4B5FDU;
           } else if (!action.empty() && action != "unknown" && action != "unavailable" && action != "None") {
             status = upper(action);
           } else {
@@ -728,24 +714,20 @@ script:
           if (known && !off && eco) status += "  ECO";
           static std::string s_last_status;
           argus::set_text_cached(id(climateStatusLabel), s_last_status, status);
-          if (id(climateStatusLabel) != nullptr) {
-            lv_obj_set_style_text_color(id(climateStatusLabel), lv_color_hex(status_col), LV_PART_MAIN);
-          }
 
           // Purple means on, as on the mute buttons
           const std::string shown = pend.empty() ? mode : pend;
           const bool shown_on = known && shown != "off";
           argus::set_label(id(climateModeButtonLabel), known ? upper(shown).c_str() : "--", 0xFFFFFFU);
-          if (id(climateModeButton) != nullptr) {
-            lv_obj_set_style_bg_color(id(climateModeButton), lv_color_hex(shown_on ? 0x8E7CC3U : 0x1E1F24U), LV_PART_MAIN);
-          }
+          argus::style_secondary_button(id(climateModeButton), shown_on);
+          // Without an eco preset the mode button takes the whole MODE row
           const bool eco_hidden = eco_name.empty() || normal_name.empty();
           if (id(climateModeButton) != nullptr) {
-            lv_obj_set_y(id(climateModeButton), eco_hidden ? 178 : 144);
+            lv_obj_set_width(id(climateModeButton), eco_hidden ? 286 : 137);
           }
           if (id(climateEcoButton) != nullptr) {
             lv_obj_set_hidden(id(climateEcoButton), eco_hidden);
-            lv_obj_set_style_bg_color(id(climateEcoButton), lv_color_hex(eco ? 0x8E7CC3U : 0x1E1F24U), LV_PART_MAIN);
+            argus::style_secondary_button(id(climateEcoButton), eco);
           }
           uint32_t dial_col = 0x8E7CC3U;
           if (!known || off) dial_col = 0x3A3E4BU;
@@ -757,14 +739,16 @@ script:
             s_last_dial_col = dial_col;
             lv_obj_set_style_arc_color(id(temperatureArc_1), lv_color_hex(dial_col), LV_PART_INDICATOR);
           }
+          // The status text matches the dial, so the state reads at a glance. Grey when off or unknown.
+          const uint32_t status_col = (!known || off) ? 0x7C8294U : dial_col;
+          static uint32_t s_last_status_col = 0U;
+          if (id(climateStatusLabel) != nullptr && s_last_status_col != status_col) {
+            s_last_status_col = status_col;
+            lv_obj_set_style_text_color(id(climateStatusLabel), lv_color_hex(status_col), LV_PART_MAIN);
+          }
           if (!known || off) {
             lv_obj_t *preset_btns[3] = {id(climatePreset1Button), id(climatePreset2Button), id(climatePreset3Button)};
-            for (lv_obj_t *pb : preset_btns) {
-              if (pb != nullptr) {
-                lv_obj_set_style_bg_color(pb, lv_color_hex(0x1E1F24U), LV_PART_MAIN);
-                lv_obj_set_style_border_color(pb, lv_color_hex(0x7C8294U), LV_PART_MAIN);
-              }
-            }
+            for (lv_obj_t *pb : preset_btns) argus::style_secondary_button(pb, false);
           }
 
   # Room and zone lighting dispatchers and sync helpers
@@ -998,6 +982,9 @@ script:
           }
           argus::style_room_color_swatch(more_btns[idx], more_icons[idx], slider,
                                          on, id(g_room_has_rgb)[idx], id(g_room_rgb)[idx]);
+          lv_obj_t *tiles[6] = {id(room1_tile), id(room2_tile), id(room3_tile),
+                                id(room4_tile), id(room5_tile), id(room6_tile)};
+          argus::style_room_tile(tiles[idx], on);
           if (id(lightDetailBackdrop) != nullptr && !lv_obj_is_hidden(id(lightDetailBackdrop)) &&
               id(g_light_detail_room) == room) {
             if (id(lightDetailWarmth) != nullptr && !lv_obj_has_state(id(lightDetailWarmth), LV_STATE_PRESSED) &&

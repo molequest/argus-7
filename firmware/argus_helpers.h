@@ -398,19 +398,33 @@ static inline bool is_media_busy(esphome::media_player::MediaPlayerState st) {
          st == esphome::media_player::MEDIA_PLAYER_STATE_ANNOUNCING;
 }
 
+// The one secondary button style: dark fill and a grey border, or lavender fill and border when active.
+// Skips the style writes when the button already shows the requested state.
+static inline void style_secondary_button(lv_obj_t *btn, bool active) {
+  if (btn == nullptr) return;
+  const lv_color_t bg = lv_color_hex(active ? 0x8E7CC3U : 0x1E1F24U);
+  if (lv_color_eq(lv_obj_get_style_bg_color(btn, LV_PART_MAIN), bg) &&
+      lv_obj_get_style_border_width(btn, LV_PART_MAIN) == 2) {
+    return;
+  }
+  lv_obj_set_style_bg_color(btn, bg, LV_PART_MAIN);
+  lv_obj_set_style_border_color(btn, lv_color_hex(active ? 0x8E7CC3U : 0x7C8294U), LV_PART_MAIN);
+  lv_obj_set_style_border_width(btn, 2, LV_PART_MAIN);
+  lv_obj_set_style_border_opa(btn, LV_OPA_100, LV_PART_MAIN);
+}
+
 static inline void style_toggle_pair(lv_obj_t *active, lv_obj_t *inactive) {
-  if (active != nullptr) {
-    lv_obj_set_style_bg_color(active, lv_color_hex(0x8E7CC3U), LV_PART_MAIN);
-    lv_obj_set_style_border_color(active, lv_color_hex(0x8E7CC3U), LV_PART_MAIN);
-    lv_obj_set_style_border_width(active, 2, LV_PART_MAIN);
-    lv_obj_set_style_border_opa(active, LV_OPA_100, LV_PART_MAIN);
-  }
-  if (inactive != nullptr) {
-    lv_obj_set_style_bg_color(inactive, lv_color_hex(0x1E1F24U), LV_PART_MAIN);
-    lv_obj_set_style_border_color(inactive, lv_color_hex(0x7C8294U), LV_PART_MAIN);
-    lv_obj_set_style_border_width(inactive, 2, LV_PART_MAIN);
-    lv_obj_set_style_border_opa(inactive, LV_OPA_100, LV_PART_MAIN);
-  }
+  style_secondary_button(active, true);
+  style_secondary_button(inactive, false);
+}
+
+// A light tile's border turns lavender while its room is on
+static inline void style_room_tile(lv_obj_t *tile, bool on) {
+  if (tile == nullptr) return;
+  const lv_color_t col = lv_color_hex(on ? 0x8E7CC3U : 0xFFFFFFU);
+  if (lv_color_eq(lv_obj_get_style_border_color(tile, LV_PART_MAIN), col)) return;
+  lv_obj_set_style_border_color(tile, col, LV_PART_MAIN);
+  lv_obj_set_style_border_opa(tile, on ? LV_OPA_100 : LV_OPA_60, LV_PART_MAIN);
 }
 
 static inline bool set_checked(lv_obj_t *obj, bool checked) {
@@ -483,8 +497,8 @@ static inline void style_room_color_swatch(lv_obj_t *btn, lv_obj_t *icon, lv_obj
   } else {
     if (icon != nullptr) lv_obj_set_style_text_color(icon, lv_color_hex(0x7C8294U), LV_PART_MAIN);
     if (btn != nullptr) {
-      lv_obj_set_style_border_color(btn, lv_color_hex(0xFFFFFFU), LV_PART_MAIN);
-      lv_obj_set_style_border_opa(btn, LV_OPA_40, LV_PART_MAIN);
+      lv_obj_set_style_border_color(btn, lv_color_hex(0x7C8294U), LV_PART_MAIN);
+      lv_obj_set_style_border_opa(btn, LV_OPA_100, LV_PART_MAIN);
     }
     if (slider != nullptr) lv_obj_set_style_bg_color(slider, lv_color_hex(0x52576AU), LV_PART_INDICATOR);
   }

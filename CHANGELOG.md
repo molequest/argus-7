@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - Build with ESPHome `2026.12` and its default ESP-IDF `6.1.1`. The modified `ld2450` and `micro_wake_word` components now start from the ESPHome `2026.12.1` versions. See `firmware/README.md` for the Argus-7 changes.
 - The weather icon and temperature are centered, with the condition and "feels like" centered below them.
+- `CLIMATE`: the dial takes the left half, with the steppers in its open bottom. `MODE` and `QUICK SET` sections take the right half. The status line takes the dial color.
+- One secondary button style (dark fill, grey border, lavender when active) across all tabs. Lit `LIGHTS` tiles get a lavender border.
+- `SETTINGS`: Display and Audio rows share one spacing, and the Speaker and Wake Word icons are gone. The read-only `HOME` dials have no knob.
 
 ### Removed
 - Removed the room temperature and humidity card from the `CLIMATE` tab and the `ROOM` header from the `HOME` room card.
