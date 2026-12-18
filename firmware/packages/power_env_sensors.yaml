@@ -540,6 +540,7 @@ script:
     then:
       - globals.set: { id: is_system_off, value: 'true' }
       - globals.set: { id: is_extra_dim, value: 'false' }
+      - globals.set: { id: g_va_cancelled, value: 'true' }
       - switch.template.publish: { id: sw_system_power, state: OFF }
       - script.stop: screen_sleep_timer
       - script.stop: still_dim_timer

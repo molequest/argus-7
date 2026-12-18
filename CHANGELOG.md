@@ -17,6 +17,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - One secondary button style (dark fill, grey border, lavender when active) across all tabs. Lit `LIGHTS` tiles get a lavender border.
 - `SETTINGS`: Display and Audio rows share one spacing, and the Speaker and Wake Word icons are gone. The read-only `HOME` dials have no knob.
 
+### Fixed
+- Long spoken answers no longer go silent about 12 s after Home Assistant finishes the command.
+- A command started soon after another one is no longer stopped by the failsafe of the first.
+- Cancelling a command or turning the panel off no longer plays the success chime.
+- Turning `Wake Word` on starts it at once. Before, it could take up to 2 s.
+- The diagnostics page shows the microphone as off after a reconnect, a restart, or a `Wake Word` change.
+
 ### Removed
 - Removed the room temperature and humidity card from the `CLIMATE` tab and the `ROOM` header from the `HOME` room card.
 

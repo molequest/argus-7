@@ -639,7 +639,7 @@ script:
                 argus::set_hud_ha_link_label(id(lbl_net_ha), id(ha_connected_status).state);
                 const auto models = id(mww).get_wake_words();
                 const float cutoff = models.empty() ? 0.86f : models.front()->get_probability_cutoff() / 255.0f;
-                argus::set_hud_wake_label(id(lbl_va_wake), id(sw_wake_word).state, cutoff);
+                argus::set_hud_wake_label(id(lbl_va_wake), id(sw_wake_word).state && id(sw_microphone).state, cutoff);
                 argus::set_hud_voice_mode_label(id(lbl_va_tts), id(sel_voice_response_mode).current_option());
             - script.execute: script_update_hud_network_labels
             - script.execute: script_refresh_temp_ui

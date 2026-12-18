@@ -465,7 +465,9 @@ voice_assistant:
     - script.stop: va_process_watchdog
     - if:
         condition:
-          lambda: "return !id(g_va_tts_spoken) && !id(g_va_feedback_handled) && !id(g_va_completion_chime_fired);"
+          lambda: |-
+            return !id(g_va_cancelled) && !id(g_va_tts_spoken) && !id(g_va_feedback_handled) &&
+                   !id(g_va_completion_chime_fired);
         then:
           - globals.set:
               id: g_va_feedback_handled
@@ -688,8 +690,10 @@ switch:
     optimistic: true
     restore_mode: RESTORE_DEFAULT_ON
     entity_category: config
-    turn_on_action:
+    # on_turn_on and on_turn_off run after the new state is stored; the template actions would act on the old one
+    on_turn_on:
       - script.execute: script_rearm_wake_word
+      - script.execute: script_va_set_idle_ui
       - if:
           condition:
             lambda: "return id(g_boot_completed);"
@@ -697,19 +701,10 @@ switch:
             - script.execute:
                 id: script_play_ui_chime
                 chime_id: 1
-      - lambda: |-
-          const auto models = id(mww).get_wake_words();
-          const float cutoff = models.empty() ? ${ww_cutoff}f : models.front()->get_probability_cutoff() / 255.0f;
-          argus::set_hud_wake_label(id(lbl_va_wake), true, cutoff);
-          argus::set_label(id(lbl_va_status), "State: Ready", 0x988EB2U);
-          argus::set_label(id(lbl_va_banner), "Voice: Ready", 0xC4B5FDU);
-      - if:
-          condition:
-            lambda: "return id(g_boot_completed);"
-          then:
             - script.execute: script_refresh_settings_ui
-    turn_off_action:
+    on_turn_off:
       - micro_wake_word.stop:
+      - script.execute: script_va_set_idle_ui
       - if:
           condition:
             lambda: "return id(g_boot_completed);"
@@ -717,14 +712,6 @@ switch:
             - script.execute:
                 id: script_play_ui_chime
                 chime_id: 0
-      - lambda: |-
-          argus::set_hud_wake_label(id(lbl_va_wake), false, 0.0f);
-          argus::set_label(id(lbl_va_status), "State: Muted", 0x988EB2U);
-          argus::set_label(id(lbl_va_banner), "Voice: Muted", 0xEF4444U);
-      - if:
-          condition:
-            lambda: "return id(g_boot_completed);"
-          then:
             - script.execute: script_refresh_settings_ui
 
 button:
@@ -797,6 +784,9 @@ script:
       - lambda: |-
           const bool mic_on = id(sw_microphone).state;
           const bool ww_on = mic_on && id(sw_wake_word).state;
+          const auto models = id(mww).get_wake_words();
+          const float cutoff = models.empty() ? ${ww_cutoff}f : models.front()->get_probability_cutoff() / 255.0f;
+          argus::set_hud_wake_label(id(lbl_va_wake), ww_on, cutoff);
           argus::set_label(id(lbl_va_status), !mic_on ? "State: Mic Off" : (ww_on ? "State: Ready (Idle)" : "State: Muted"), 0x988EB2U);
           argus::set_label(id(lbl_va_banner), !mic_on ? "Voice: Mic Off" : (ww_on ? "Voice: Ready (Okay Nabu)" : "Voice: Muted"),
                            ww_on ? 0xC4B5FDU : 0xEF4444U);
@@ -807,6 +797,11 @@ script:
       wake_word_str: string
     then:
       - script.stop: script_ww_preduck
+      # A failsafe left from the last command must not stop this one
+      - script.stop: va_post_end_failsafe
+      - globals.set:
+          id: g_va_cancelled
+          value: 'false'
       - globals.set:
           id: g_va_completion_chime_fired
           value: 'false'
@@ -914,7 +909,7 @@ script:
           if (!changed) return;
           ESP_LOGD("voice", "Wake word cutoff %.2f (base %.2f, media busy %s)",
                    quantized / 255.0f, base, busy ? "yes" : "no");
-          if (id(sw_wake_word).state) {
+          if (id(sw_wake_word).state && id(sw_microphone).state) {
             argus::set_hud_wake_label(id(lbl_va_wake), true, quantized / 255.0f);
           }
 
@@ -1040,10 +1035,18 @@ script:
       - lambda: 'argus::set_label(id(lbl_va_status), "State: Disconnected", 0x988EB2U);'
       - script.execute: script_rearm_wake_word
 
+  # Clears a stuck voice session. on_end runs when Home Assistant finishes, often before the answer has
+  # played, so this waits for the session to end. The cap covers a stream whose end never arrives.
   - id: va_post_end_failsafe
     mode: restart
     then:
       - delay: 12s
+      - wait_until:
+          timeout: 180s
+          condition:
+            not: voice_assistant.is_running
+      # Lets on_tts_stream_end finish its own cleanup first
+      - delay: 500ms
       - if:
           condition:
             lambda: "return id(argus_media_player).state == esphome::media_player::MEDIA_PLAYER_STATE_PLAYING;"
@@ -1093,6 +1096,10 @@ script:
       - script.stop: va_listen_watchdog
       - script.stop: va_process_watchdog
       - script.stop: va_post_end_failsafe
+      # ESPHome also runs on_end after a cancel, so this keeps it from playing the success chime
+      - globals.set:
+          id: g_va_cancelled
+          value: 'true'
       - globals.set:
           id: g_va_tts_spoken
           value: 'false'
