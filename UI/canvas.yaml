@@ -14,7 +14,8 @@ on_load:
       if (id(lbl_media_status) != nullptr) {
         argus::set_marquee(id(lbl_media_status), false, LV_LABEL_LONG_MODE_DOTS);
       }
-      // Sliders draw 18 to 24 px tall. A 16 px margin makes them easier to hit.
+      // A 16 px margin around the 28 px tracks makes them easier to hit. Every slider and the CLIMATE dial
+      // have a 44 px knob that grows to 56 px with a lavender ring while pressed, so it shows around a finger.
       lv_obj_t *sliders[] = {
         id(volumeSlider),
         id(room1_brightness), id(room2_brightness), id(room3_brightness),
@@ -389,7 +390,7 @@ widgets:
                   - label:
                       id: songNameDisplayLabel
                       x: 164
-                      y: 16
+                      y: 10
                       width: 590
                       height: 24
                       text: "Idle"
@@ -400,7 +401,7 @@ widgets:
                   - label:
                       id: artistDisplayLabel
                       x: 164
-                      y: 44
+                      y: 36
                       width: 590
                       height: 18
                       text: ""
@@ -416,7 +417,7 @@ widgets:
                             data:
                               entity_id: ${media_player_entity}
                       x: 371
-                      y: 74
+                      y: 62
                       width: 44
                       height: 44
                       pad_all: 0
@@ -436,7 +437,7 @@ widgets:
                       on_click:
                         - script.execute: script_dispatch_media_play_pause
                       x: 433
-                      y: 70
+                      y: 58
                       width: 52
                       height: 52
                       pad_all: 0
@@ -460,7 +461,7 @@ widgets:
                             data:
                               entity_id: ${media_player_entity}
                       x: 503
-                      y: 74
+                      y: 62
                       width: 44
                       height: 44
                       pad_all: 0
@@ -478,7 +479,7 @@ widgets:
                   - label:
                       id: volumeDisplayLabel
                       x: 164
-                      y: 136
+                      y: 129
                       width: 62
                       height: 22
                       text: "--%"
@@ -497,10 +498,10 @@ widgets:
                         - script.execute:
                             id: dispatch_media_volume
                             pct: !lambda 'return static_cast<int>(roundf(x));'
-                      x: 232
-                      y: 134
-                      width: 520
-                      height: 24
+                      x: 254
+                      y: 126
+                      width: 484
+                      height: 28
                       value: 50
                       min_value: 0
                       max_value: 100
@@ -510,7 +511,12 @@ widgets:
                       knob:
                         bg_color: 0xFFFFFF
                         bg_opa: 100%
-                        pad_all: 4
+                        pad_all: 8
+                        pressed:
+                          pad_all: 14
+                          border_width: 4
+                          border_color: 0x8E7CC3
+                          border_opa: 100%
                       indicator:
                         bg_color: 0x8E7CC3
                         bg_opa: 100%
@@ -601,10 +607,10 @@ widgets:
                             text_font: comfortaa_15
                         - slider:
                             id: lightDetailWarmth
-                            x: 92
-                            y: 118
-                            width: 350
-                            height: 18
+                            x: 106
+                            y: 113
+                            width: 322
+                            height: 28
                             min_value: 0
                             max_value: 100
                             value: 50
@@ -614,7 +620,12 @@ widgets:
                             knob:
                               bg_color: 0xFFFFFF
                               bg_opa: 100%
-                              pad_all: 2
+                              pad_all: 8
+                              pressed:
+                                pad_all: 14
+                                border_width: 4
+                                border_color: 0x8E7CC3
+                                border_opa: 100%
                             indicator:
                               bg_color: 0x8E7CC3
                               bg_opa: 100%
@@ -796,7 +807,12 @@ widgets:
                         arc_rounded: true
                       knob:
                         bg_color: 0xFFFFFF
-                        pad_all: 8
+                        pad_all: 11
+                        pressed:
+                          pad_all: 17
+                          border_width: 4
+                          border_color: 0x8E7CC3
+                          border_opa: 100%
                   - label:
                       id: temperatureDisplayLabel_1
                       x: 126
