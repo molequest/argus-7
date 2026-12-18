@@ -82,7 +82,7 @@ script:
           const bool mic_enabled = id(sw_microphone).state;
           argus::set_checked(id(microphoneSwitch), mic_enabled);
           if (id(micSwitch) != nullptr) {
-            if (mic_enabled) lv_obj_clear_state(id(micSwitch), LV_STATE_DISABLED);
+            if (mic_enabled) lv_obj_remove_state(id(micSwitch), LV_STATE_DISABLED);
             else lv_obj_add_state(id(micSwitch), LV_STATE_DISABLED);
           }
           static int s_last_ptt_mic = -1;

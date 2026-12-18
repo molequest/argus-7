@@ -185,7 +185,7 @@ static inline void set_marquee(lv_obj_t *obj, bool enable,
       a->act_time = -3000;
     }
   } else {
-    lv_anim_del(obj, nullptr);
+    lv_anim_delete(obj, nullptr);
     lv_label_set_long_mode(obj, off_mode);
   }
 }
@@ -430,7 +430,7 @@ static inline void style_room_tile(lv_obj_t *tile, bool on) {
 static inline bool set_checked(lv_obj_t *obj, bool checked) {
   if (obj == nullptr || lv_obj_has_state(obj, LV_STATE_CHECKED) == checked) return false;
   if (checked) lv_obj_add_state(obj, LV_STATE_CHECKED);
-  else lv_obj_clear_state(obj, LV_STATE_CHECKED);
+  else lv_obj_remove_state(obj, LV_STATE_CHECKED);
   return true;
 }
 
