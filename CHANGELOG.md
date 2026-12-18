@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Today's high and low as the last weather detail row (`weather_high_entity`, `weather_low_entity`).
 
 ### Changed
-- Build with ESPHome `2026.12`, with ESP-IDF pinned to `5.5.6`. The modified `ld2450` and `micro_wake_word` components now start from the ESPHome `2026.12.1` versions. See `firmware/README.md` for the Argus-7 changes.
+- Build with ESPHome `2026.12` and its default ESP-IDF `6.1.1`. The modified `ld2450` and `micro_wake_word` components now start from the ESPHome `2026.12.1` versions. See `firmware/README.md` for the Argus-7 changes.
 - The weather icon and temperature are centered, with the condition and "feels like" centered below them.
 
 ### Removed

@@ -2,7 +2,7 @@
 
 # Firmware
 
-ESPHome firmware for the Elecrow CrowPanel Advance 7.0" V1.4 (ESP32-S3), built on ESP-IDF. The device name is `argus-7`. It needs ESPHome `2026.12` or newer and pins ESP-IDF `5.5.6` (`esp32: framework: version`), because the display and memory settings are not yet verified on ESP-IDF 6.
+ESPHome firmware for the Elecrow CrowPanel Advance 7.0" V1.4 (ESP32-S3), built on ESP-IDF. The device name is `argus-7`. It needs ESPHome `2026.12` or newer and builds with its default ESP-IDF `6.1.1`.
 
 ## Files
 
@@ -51,7 +51,7 @@ The amplifier stays off until audio plays, and turns off again after the audio s
 
 ## Behavior
 
-- **Memory**: Wi-Fi and lwIP buffers stay in internal RAM (`CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` is off). Keep at least 120 KB of internal DIRAM free. The latest build (ESPHome `2026.12.1`, ESP-IDF `5.5.6`) uses `53.6%` flash and leaves `202,592 B` DIRAM free.
+- **Memory**: Wi-Fi and lwIP buffers stay in internal RAM (`CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` is off). Keep at least 120 KB of internal DIRAM free. The latest build (ESPHome `2026.12.1`, ESP-IDF `6.1.1`) uses `53.6%` flash and leaves `201,813 B` DIRAM free.
 - **Volume**: 0 to 100%. Each boot sets 65% (`default_volume` in `packages/audio_voice_media.yaml`).
 - **Wake chime**: after the wake word, a 0.3 s chime plays. The microphone ignores input for 300 ms (`va_chime_guard_ms`), so the chime does not start the command.
 - **Speaker**: one internal 3 W 8 ohm cavity speaker. Music Assistant applies the 300 Hz high-pass and cavity EQ. The firmware does not.
