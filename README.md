@@ -5,7 +5,7 @@
 [![CI](https://github.com/molequest/argus-7/actions/workflows/ci.yml/badge.svg)](https://github.com/molequest/argus-7/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/molequest/argus-7)](https://github.com/molequest/argus-7/releases/latest)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
-[![ESPHome](https://img.shields.io/badge/ESPHome-2026.11%2B-000000?logo=esphome&logoColor=white)](https://esphome.io/)
+[![ESPHome](https://img.shields.io/badge/ESPHome-2026.12%2B-000000?logo=esphome&logoColor=white)](https://esphome.io/)
 [![Hardware](https://img.shields.io/badge/ESP32--S3-LVGL%209-8E7CC3)](firmware/README.md)
 
 Argus-7 combines a custom LVGL 9 touch dashboard, hardware mmWave presence detection, adaptive ambient lighting, and an offline `okay_nabu` wake-word pipeline on a 7-inch 800x480 RGB display. It integrates directly with Home Assistant over the encrypted Native API and streams audio and album artwork from Music Assistant with zero cloud dependencies.
@@ -70,7 +70,7 @@ I2C bus uses `GPIO15` (SDA) and `GPIO16` (SCL). The FreeCAD enclosure model live
 ### Prerequisites
 
 - [Home Assistant](https://www.home-assistant.io/) with an Assist voice pipeline (Wyoming STT/TTS recommended)
-- Docker or ESPHome `2026.11` or newer
+- Docker or ESPHome `2026.12` or newer
 - [Music Assistant](https://music-assistant.io/) (optional, for media playback and album art)
 
 ### Setup & Flash

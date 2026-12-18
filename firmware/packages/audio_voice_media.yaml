@@ -230,6 +230,8 @@ media_player:
 # Gain 3 and an 8-frame (240 ms) window so short or distant sounds stay under the cutoff
 micro_wake_word:
   id: mww
+  # One second of capture, as the vendored component used before this became an option
+  ring_buffer_duration: 1s
   microphone:
     microphone: board_mic
     gain_factor: ${ww_gain}

@@ -11,7 +11,7 @@ Contributions, bug reports, and feature ideas are welcome.
    ```
 
 2. Install Python `3.11+` and optional development dependencies (`mypy`, `pillow`, `pyyaml`) for local UI and type checks.
-3. Use Docker (`ghcr.io/esphome/esphome:stable`) or a local ESPHome `2026.11+` installation to validate and compile firmware.
+3. Use Docker (`ghcr.io/esphome/esphome:stable`) or a local ESPHome `2026.12+` installation to validate and compile firmware.
 
 ## Required Checks
 

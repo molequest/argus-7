@@ -2,7 +2,7 @@
 
 # Firmware
 
-ESPHome firmware for the Elecrow CrowPanel Advance 7.0" V1.4 (ESP32-S3), built on ESP-IDF. The device name is `argus-7`.
+ESPHome firmware for the Elecrow CrowPanel Advance 7.0" V1.4 (ESP32-S3), built on ESP-IDF. The device name is `argus-7`. It needs ESPHome `2026.12` or newer and pins ESP-IDF `5.5.6` (`esp32: framework: version`), because the display and memory settings are not yet verified on ESP-IDF 6.
 
 ## Files
 
@@ -17,6 +17,23 @@ ESPHome firmware for the Elecrow CrowPanel Advance 7.0" V1.4 (ESP32-S3), built o
 | [`models/`](models/) | `okay_nabu` wake word model |
 | [`fonts/`](fonts/) | Icon font and the CJK glyph lists |
 | [`sounds/`](sounds/) | 48 kHz mono FLAC chimes and alerts |
+
+## Modified ESPHome components
+
+`components/` holds copies of the ESPHome `2026.12.1` `ld2450` and `micro_wake_word` components with the changes below. To move to a newer ESPHome, copy its versions of both components here, then apply these changes again. Each change has an `Argus-7` comment in the code.
+
+| Component | Change |
+| :--- | :--- |
+| `ld2450` | Drop stale UART bytes at setup |
+| `ld2450` | Clamp X to ±6000 mm, Y to 0 to 8000 mm, and speed to ±10000. Treat a distance above 8000 mm as no target |
+| `ld2450` | Count a moving target only when its distance is valid. Keep the target counts consistent |
+| `ld2450` | Log a bad frame footer as a warning only when it repeats on a live link |
+| `micro_wake_word` | Tensor arenas prefer internal RAM. The model stays in flash |
+| `micro_wake_word` | Onset count (`get_onset_count`, `set_onset_threshold`) for the loud-media dip, and a near-miss debug log |
+| `micro_wake_word` | Inference task priority 4 (upstream: 3) |
+| `micro_wake_word` | Ring buffer in internal RAM first. `ring_buffer_duration: 1s` in `packages/audio_voice_media.yaml` sets its length |
+| `micro_wake_word` | Drop microphone audio unless the component is detecting |
+| `micro_wake_word` | Hide `-Wmaybe-uninitialized` in `micro-opus` and `-Wshadow` in `esp-tflite-micro` |
 
 ## Boot order
 
@@ -34,7 +51,7 @@ The amplifier stays off until audio plays, and turns off again after the audio s
 
 ## Behavior
 
-- **Memory**: Wi-Fi and lwIP buffers stay in internal RAM (`CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` is off). Keep at least 120 KB of internal DIRAM free. The latest build uses `53.2%` flash and leaves `201,028 B` DIRAM free.
+- **Memory**: Wi-Fi and lwIP buffers stay in internal RAM (`CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` is off). Keep at least 120 KB of internal DIRAM free. The latest build (ESPHome `2026.12.1`, ESP-IDF `5.5.6`) uses `53.6%` flash and leaves `202,592 B` DIRAM free.
 - **Volume**: 0 to 100%. Each boot sets 65% (`default_volume` in `packages/audio_voice_media.yaml`).
 - **Wake chime**: after the wake word, a 0.3 s chime plays. The microphone ignores input for 300 ms (`va_chime_guard_ms`), so the chime does not start the command.
 - **Speaker**: one internal 3 W 8 ohm cavity speaker. Music Assistant applies the 300 Hz high-pass and cavity EQ. The firmware does not.
