@@ -33,6 +33,11 @@ jobs:
       - name: Run UI static checks
         run: python3 tools/ui_check.py
 
+      - name: Test the battery estimator
+        run: |
+          g++ -std=c++20 -O2 -Wall -Wextra -Werror tests/battery_gauge_test.cpp -o /tmp/battery_gauge_test
+          /tmp/battery_gauge_test
+
       - name: Run strict type checks
         run: |
           python3 -m pip install mypy

@@ -23,6 +23,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A weekly workflow compiles the firmware with the stable and beta ESPHome releases.
 
 ### Fixed
+- The battery icon follows the USB cable within seconds, and no longer flips between USB and battery while plugged in.
+- The battery percentage no longer stops near 86% on USB or rises after the cable is unplugged.
 - Long spoken answers no longer go silent about 12 s after Home Assistant finishes the command.
 - A command started soon after another one is no longer stopped by the failsafe of the first.
 - Cancelling a command or turning the panel off no longer plays the success chime.

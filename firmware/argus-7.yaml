@@ -16,6 +16,7 @@ esphome:
     - "<esp_event.h>"
     - "<esp_wifi.h>"
     - "../firmware/argus_helpers.h"
+    - "../firmware/battery_gauge.h"
 
   on_shutdown:
     then:
@@ -521,10 +522,9 @@ globals:
   # Thermostat mode picked on the panel and not yet reported back ("on" means climate.turn_on)
   - { id: g_climate_mode_pending, type: std::string, restore_value: no }
   - { id: g_radar_timeout_initialized, type: bool, restore_value: yes, initial_value: 'false' }
-  - { id: g_battery_is_usb, type: bool, restore_value: no, initial_value: 'true' }
+  # Restored, so a restart does not have to guess the cable state from one voltage reading
+  - { id: g_battery_is_usb, type: bool, restore_value: yes, initial_value: 'true' }
   - { id: g_battery_is_charging, type: bool, restore_value: no, initial_value: 'false' }
-  - { id: g_battery_v_prev, type: float, restore_value: no, initial_value: '0.0' }
-  - { id: g_battery_smoothed_pct, type: float, restore_value: no, initial_value: '100.0' }
   - { id: g_battery_displayed_pct, type: int, restore_value: no, initial_value: '100' }
   - { id: g_media_display_dirty, type: bool, restore_value: no, initial_value: 'false' }
   - { id: g_pending_room_bri, type: "int[6]", restore_value: no, initial_value: '{-1, -1, -1, -1, -1, -1}' }
