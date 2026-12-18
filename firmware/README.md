@@ -12,6 +12,7 @@ ESPHome firmware for the Elecrow CrowPanel Advance 7.0" V1.4 (ESP32-S3), built o
 | [`user_config.yaml`](user_config.yaml) | Your values: rooms, entities, units, radar area, battery divider, network and server addresses |
 | [`secrets.yaml.example`](secrets.yaml.example) | Template for the Wi-Fi password and the API encryption key |
 | [`argus_helpers.h`](argus_helpers.h) | Shared C++ helpers: label writers, unit conversion, backlight curve, STC8 writes, LVGL SRAM guard |
+| [`battery_gauge.h`](battery_gauge.h) | Battery percentage and USB detection. Tested by `tests/battery_gauge_test.cpp` |
 | [`packages/`](packages/) | `audio_voice_media`, `ha_sync_hud`, `power_env_sensors` and `radar_presence` |
 | [`components/`](components/) | Modified copies of the ESPHome `ld2450` and `micro_wake_word` components |
 | [`models/`](models/) | `okay_nabu` wake word model |
@@ -51,12 +52,12 @@ The amplifier stays off until audio plays, and turns off again after the audio s
 
 ## Behavior
 
-- **Memory**: Wi-Fi and lwIP buffers stay in internal RAM (`CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` is off). Keep at least 120 KB of internal DIRAM free. The latest build (ESPHome `2026.12.1`, ESP-IDF `6.1.1`) uses `53.6%` flash and leaves `201,653 B` DIRAM free.
+- **Memory**: Wi-Fi and lwIP buffers stay in internal RAM (`CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` is off). Keep at least 120 KB of internal DIRAM free. The latest build (ESPHome `2026.12.1`, ESP-IDF `6.1.1`) uses `53.6%` flash and leaves `201,461 B` DIRAM free.
 - **Volume**: 0 to 100%. Each boot sets 65% (`default_volume` in `packages/audio_voice_media.yaml`).
 - **Wake chime**: after the wake word, a 0.3 s chime plays. The microphone ignores input for 300 ms (`va_chime_guard_ms`), so the chime does not start the command.
 - **Speaker**: one internal 3 W 8 ohm cavity speaker. Music Assistant applies the 300 Hz high-pass and cavity EQ. The firmware does not.
 - **Radar**: the LD2450 runs at 256000 baud on `GPIO43/44`. The link counts as lost after 10 s without a valid frame. When the radar sees no one, the screen turns off after the screen sleep delay (15 s by default, or Never).
-- **Battery**: read on `GPIO2` through a 100k/100k divider. The firmware shows USB power when the charger holds the cell at its float voltage, when the voltage rises, or when no cell is fitted. With no cell, the divider reads above 4.40 V. Readings taken during audio are skipped.
+- **Battery**: read on `GPIO2` through a 100k/100k divider. The ESP32 has no USB sense line, so [`battery_gauge.h`](battery_gauge.h) finds a cable change from a voltage step of 0.030 V or more, or from the 20-minute trend. A plugged-in cell shows 100% at 4.10 V or more. With no cell, the divider reads above 4.40 V. Readings taken during audio are skipped. The charger (TP4059) has no enable pin and no connection to the ESP32, so the firmware cannot limit or stop charging.
 - **Wi-Fi**: one network with a static address. Wi-Fi and the API use `reboot_timeout: 0s`, so a lost connection does not restart the device. `post_connect_roaming: false` stops scans that can interrupt audio. Set it to `true` with several access points. `api: max_connections: 6` (with `CONFIG_LWIP_MAX_SOCKETS: "12"`) lets Home Assistant and log viewers connect concurrently.
 - **Weather card**: shows outdoor values only. The temperature shows `--°` before data arrives, and detail rows appear only when their entity has a value. Set the entities, attributes and units in `user_config.yaml`.
 - **Thermostat**: the CLIMATE tab sets the target, mode and eco preset of `climate_entity` through Home Assistant actions. The modes and presets come from the thermostat itself. The panel sends no target while the thermostat is off or in eco. Details: [`../UI/README.md`](../UI/README.md#thermostat).

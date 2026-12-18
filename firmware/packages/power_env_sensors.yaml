@@ -176,206 +176,55 @@ sensor:
             return;
           }
 
-          static float s_v_history[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-          static uint8_t s_hist_idx = 0;
+          static argus::BatteryGauge s_gauge;
           static bool s_was_audio_active = false;
-          static uint32_t s_blank_until_ms = 0U, s_unplug_hold_until_ms = 0U;
-          static uint8_t s_plug_confirm = 0U, s_unplug_confirm = 0U;
-          static float s_drift_ref_v = 0.0f, s_chg_peak_v = 0.0f, s_v_ocv_ema = 0.0f, s_last_hud_vbat = -1.0f;
-          static uint32_t s_drift_ref_ms = 0U, s_chg_drop_ms = 0U;
-
-          // Chimes and HA announcements report ANNOUNCING, not PLAYING
-          const bool audio_active =
-              (argus::is_media_busy(id(argus_media_player).state) ||
-               argus::is_media_busy(id(chime_media_player).state) ||
-               id(argus_va_speaking).state);
-          if (audio_active) {
-            s_was_audio_active = true;
-            return;
-          }
+          static uint32_t s_blank_until_ms = 0U;
+          static float s_last_hud_vbat = -1.0f;
 
           const float vbat = x;
           const uint32_t now_ms = millis();
 
-          // With no battery fitted the divider floats to the ADC ceiling (~6.3 V): USB power, no cell
-          if (vbat > 4.40f) {
+          // With no battery fitted the divider floats to the ADC ceiling (~6.3 V), or reads near 0 V
+          if (vbat > 4.40f || vbat < 2.50f) {
+            s_gauge.reset();
             if (!id(g_battery_is_usb) || id(g_battery_is_charging) || id(g_battery_displayed_pct) != 100) {
               id(g_battery_is_usb) = true;
               id(g_battery_is_charging) = false;
               id(g_battery_displayed_pct) = 100;
-              id(g_battery_v_prev) = 0.0f;
               id(update_battery_ui).execute();
             }
             return;
           }
 
+          // Chimes and HA announcements report ANNOUNCING, not PLAYING
+          if (argus::is_media_busy(id(argus_media_player).state) ||
+              argus::is_media_busy(id(chime_media_player).state) ||
+              id(argus_va_speaking).state) {
+            s_was_audio_active = true;
+            return;
+          }
           if (s_was_audio_active) {
             s_was_audio_active = false;
             s_blank_until_ms = now_ms + 4000U;
-            s_plug_confirm = 0U;
-            s_unplug_confirm = 0U;
-            if (vbat >= 2.50f) {
-              for (float &v : s_v_history) v = vbat;
-              id(g_battery_v_prev) = vbat;
-            }
+            s_gauge.pause_for_audio();
           }
 
-          float v_baseline = 0.0f;
-          uint8_t valid_count = 0;
-          for (float v : s_v_history) {
-            if (v >= 2.50f) {
-              v_baseline += v;
-              valid_count++;
-            }
-          }
-          v_baseline = (valid_count > 0) ? (v_baseline / static_cast<float>(valid_count)) : vbat;
-
-          if (vbat < 2.50f) {
-            for (float &v : s_v_history) v = 0.0f;
-            s_plug_confirm = 0U; s_unplug_confirm = 0U; s_unplug_hold_until_ms = 0U;
-            s_drift_ref_v = 0.0f; s_drift_ref_ms = 0U; s_chg_peak_v = 0.0f; s_chg_drop_ms = 0U;
-            s_v_ocv_ema = 0.0f; s_last_hud_vbat = -1.0f;
-            id(g_battery_v_prev) = 0.0f;
-            id(g_battery_smoothed_pct) = 100.0f;
-            if (!id(g_battery_is_usb) || id(g_battery_is_charging) || id(g_battery_displayed_pct) != 100) {
-              id(g_battery_is_usb) = true;
-              id(g_battery_is_charging) = false;
-              id(g_battery_displayed_pct) = 100;
-              id(update_battery_ui).execute();
-            }
-            return;
-          }
-
-          const float v_prev = id(g_battery_v_prev);
-          const bool prev_charging = id(g_battery_is_charging);
           const bool bl_blanked = (id(g_last_bl_change_ms) != 0U) && ((now_ms - id(g_last_bl_change_ms)) < 4000U);
-          const bool blanked = (now_ms < s_blank_until_ms) || bl_blanked;
-
+          const bool blanked = (s_blank_until_ms != 0U && static_cast<int32_t>(now_ms - s_blank_until_ms) < 0) || bl_blanked;
           float bl_frac = 0.0f;
           if (!id(is_system_off) && id(display_backlight).current_values.is_on()) {
             bl_frac = std::clamp(id(display_backlight).current_values.get_brightness(), 0.0f, 1.0f);
           }
 
-          if (v_prev < 2.50f) {
-            // This board's charger holds a full cell at 4.10-4.15 V on the ADC, so 4.15 missed every
-            // plugged-in boot. A cell booted on battery this high soon falls 0.035 V below its peak,
-            // which the unplug check below catches.
-            const bool init_charging = (vbat >= 4.05f);
-            id(g_battery_is_charging) = init_charging;
-            id(g_battery_is_usb) = init_charging;
-            s_drift_ref_v = vbat; s_drift_ref_ms = now_ms;
-            s_chg_peak_v = vbat; s_chg_drop_ms = 0U;
-          } else {
-            const float delta_v = vbat - v_prev;
-            if (vbat >= 4.17f && now_ms >= s_unplug_hold_until_ms) {
-              id(g_battery_is_charging) = true;
-              id(g_battery_is_usb) = true;
-              s_plug_confirm = 0U; s_unplug_confirm = 0U;
-              s_chg_peak_v = std::max(s_chg_peak_v, vbat);
-              s_chg_drop_ms = 0U;
-            } else if (blanked) {
-              s_plug_confirm = 0U; s_unplug_confirm = 0U;
-              s_drift_ref_v = vbat; s_drift_ref_ms = now_ms;
-            } else if (!id(g_battery_is_charging)) {
-              const bool rise = (delta_v >= 0.055f) || (valid_count >= 2 && (vbat - v_baseline) >= 0.055f);
-              s_plug_confirm = (now_ms >= s_unplug_hold_until_ms && rise) ? std::min<uint8_t>(255U, s_plug_confirm + 1U) : 0U;
-              if (s_plug_confirm >= 2U) {
-                id(g_battery_is_charging) = true;
-                id(g_battery_is_usb) = true;
-                s_plug_confirm = 0U;
-                s_chg_peak_v = vbat; s_chg_drop_ms = 0U;
-              } else if (s_drift_ref_ms == 0U || vbat < s_drift_ref_v) {
-                s_drift_ref_v = vbat; s_drift_ref_ms = now_ms;
-              } else if (now_ms >= s_unplug_hold_until_ms &&
-                         (now_ms - s_drift_ref_ms) >= 90000U && (vbat - s_drift_ref_v) >= 0.040f) {
-                id(g_battery_is_charging) = true;
-                id(g_battery_is_usb) = true;
-                s_drift_ref_v = vbat; s_drift_ref_ms = now_ms;
-                s_chg_peak_v = vbat; s_chg_drop_ms = 0U;
-              }
-            } else {
-              const bool drop = (delta_v <= -0.055f) || (valid_count >= 2 && (v_baseline - vbat) >= 0.055f);
-              s_unplug_confirm = drop ? std::min<uint8_t>(255U, s_unplug_confirm + 1U) : 0U;
-              bool drop_unplugged = false;
-              if (vbat > s_chg_peak_v) {
-                s_chg_peak_v = vbat; s_chg_drop_ms = 0U;
-              } else if ((s_chg_peak_v - vbat) >= 0.035f) {
-                if (s_chg_drop_ms == 0U) s_chg_drop_ms = now_ms;
-                else if ((now_ms - s_chg_drop_ms) >= 15000U) drop_unplugged = true;
-              } else {
-                s_chg_drop_ms = 0U;
-              }
-              if (s_unplug_confirm >= 2U || drop_unplugged) {
-                id(g_battery_is_charging) = false;
-                id(g_battery_is_usb) = false;
-                s_unplug_confirm = 0U;
-                s_unplug_hold_until_ms = now_ms + 10000U;
-                s_drift_ref_v = vbat; s_drift_ref_ms = now_ms;
-                s_chg_peak_v = 0.0f; s_chg_drop_ms = 0U;
-              }
-            }
+          const bool changed = s_gauge.update(now_ms, vbat, bl_frac, blanked, id(g_battery_is_usb));
+          if (s_gauge.plugged() != id(g_battery_is_charging)) {
+            ESP_LOGI("battery", "%s at %.3f V, %d%%", s_gauge.plugged() ? "USB power" : "On battery", vbat, s_gauge.percent());
           }
+          id(g_battery_is_charging) = s_gauge.plugged();
+          id(g_battery_is_usb) = s_gauge.plugged();
+          id(g_battery_displayed_pct) = s_gauge.percent();
 
-          s_v_history[s_hist_idx] = vbat;
-          s_hist_idx = (s_hist_idx + 1) % 4;
-          const bool state_changed = (id(g_battery_is_charging) != prev_charging);
-          id(g_battery_v_prev) = vbat;
-
-          float v_ocv = vbat;
-          if (id(g_battery_is_charging)) {
-            const float taper = (vbat > 4.05f) ? std::clamp((4.15f - vbat) / 0.10f, 0.0f, 1.0f) : 1.0f;
-            v_ocv = vbat - (0.045f * taper);
-          } else {
-            v_ocv = vbat + 0.030f + (0.055f * bl_frac);
-          }
-
-          if (v_prev < 2.50f || s_v_ocv_ema < 2.50f) s_v_ocv_ema = v_ocv;
-          else if (state_changed) s_v_ocv_ema = (0.30f * v_ocv) + (0.70f * s_v_ocv_ema);
-          else s_v_ocv_ema += 0.08f * (v_ocv - s_v_ocv_ema);
-
-          constexpr int kLutN = 12;
-          constexpr float kOcvV[kLutN]  = {3.30f, 3.50f, 3.60f, 3.67f, 3.72f, 3.76f, 3.81f, 3.87f, 3.93f, 4.00f, 4.07f, 4.13f};
-          constexpr float kPct[kLutN]   = {0.0f,  5.0f,  10.0f, 20.0f, 30.0f, 40.0f, 50.0f, 60.0f, 70.0f, 80.0f, 90.0f, 100.0f};
-          float raw_pct = 100.0f;
-          if (s_v_ocv_ema <= kOcvV[0]) {
-            raw_pct = 0.0f;
-          } else if (s_v_ocv_ema < kOcvV[kLutN - 1]) {
-            for (int i = 0; i < kLutN - 1; ++i) {
-              if (s_v_ocv_ema <= kOcvV[i + 1]) {
-                raw_pct = kPct[i] + ((s_v_ocv_ema - kOcvV[i]) / (kOcvV[i + 1] - kOcvV[i])) * (kPct[i + 1] - kPct[i]);
-                break;
-              }
-            }
-          }
-          // Plugged in and at the charger's float voltage: full
-          if (id(g_battery_is_charging) && vbat >= 4.10f) raw_pct = 100.0f;
-          id(g_battery_smoothed_pct) = std::clamp(raw_pct, 0.0f, 100.0f);
-
-          if (v_prev < 2.50f) {
-            id(g_battery_displayed_pct) = static_cast<int>(roundf(id(g_battery_smoothed_pct)));
-            s_last_hud_vbat = vbat;
-            id(update_battery_ui).execute();
-            return;
-          }
-
-          bool ui_updated = false;
-          if (state_changed) {
-            ui_updated = true;
-          } else {
-            const int cur_disp = id(g_battery_displayed_pct);
-            const float smoothed = id(g_battery_smoothed_pct);
-            const float up_step = id(g_battery_is_charging) ? 0.8f : 3.0f;
-            const float dn_step = id(g_battery_is_charging) ? 3.0f : 0.8f;
-            if (smoothed >= static_cast<float>(cur_disp) + up_step && cur_disp < 100) {
-              id(g_battery_displayed_pct) = cur_disp + 1;
-              ui_updated = true;
-            } else if (smoothed <= static_cast<float>(cur_disp) - dn_step && cur_disp > 0) {
-              id(g_battery_displayed_pct) = cur_disp - 1;
-              ui_updated = true;
-            }
-          }
-
-          if (ui_updated || (id(page_hud)->is_showing() && fabsf(vbat - s_last_hud_vbat) >= 0.05f)) {
+          if (changed || (id(page_hud)->is_showing() && fabsf(vbat - s_last_hud_vbat) >= 0.05f)) {
             s_last_hud_vbat = vbat;
             id(update_battery_ui).execute();
           }
