@@ -152,7 +152,11 @@ esphome:
                 - not: micro_wake_word.is_running
             then:
               - micro_wake_word.start:
-              - lambda: 'argus::set_label(id(lbl_va_status), "State: Ready", 0x988EB2U);'
+        - if:
+            condition:
+              api.connected:
+            then:
+              - script.execute: script_va_set_idle_ui
             else:
               - lambda: 'argus::set_label(id(lbl_va_status), "State: Disconnected", 0x988EB2U);'
 
@@ -267,13 +271,11 @@ api:
         condition:
           and:
             - lambda: "return !id(is_system_off);"
-            - switch.is_on: sw_wake_word
             - not: voice_assistant.is_running
         then:
+          # Starts the wake word only when both the Wake Word and Microphone switches are on
           - script.execute: script_rearm_wake_word
-          - lambda: |-
-              argus::set_label(id(lbl_va_status), "Voice: Ready", 0x988EB2U);
-              argus::set_label(id(lbl_va_banner), "Voice: Ready", 0xC4B5FDU);
+          - script.execute: script_va_set_idle_ui
 
   on_client_disconnected:
     - if:
@@ -283,6 +285,8 @@ api:
         then:
           - script.stop: va_listen_watchdog
           - script.stop: va_process_watchdog
+          # The end of an answer that was playing never arrives now
+          - globals.set: { id: g_va_tts_spoken, value: 'false' }
           - if:
               condition:
                 voice_assistant.is_running:
@@ -487,6 +491,8 @@ globals:
   - { id: va_had_error, type: bool, restore_value: no, initial_value: 'false' }
   - { id: g_va_tts_spoken, type: bool, restore_value: no, initial_value: 'false' }
   - { id: g_va_feedback_handled, type: bool, restore_value: no, initial_value: 'false' }
+  # Set when a session is cancelled on purpose, cleared when the next one starts
+  - { id: g_va_cancelled, type: bool, restore_value: no, initial_value: 'false' }
   - { id: va_allow_speech, type: bool, restore_value: no, initial_value: 'true' }
   - { id: g_va_completion_chime_fired, type: bool, restore_value: no, initial_value: 'false' }
   - { id: g_media_ducking_db, type: uint8_t, restore_value: no, initial_value: '0' }
