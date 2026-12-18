@@ -1,6 +1,7 @@
 import hashlib
 import json
 import logging
+import os
 from pathlib import Path
 import re
 from urllib.parse import urljoin
@@ -579,6 +580,9 @@ async def to_code(config):
 
     # Argus-7: keep the build free of warnings from third-party audio and TFLite code
     if CORE.using_toolchain_esp_idf:
+        # esp-nn and esp-tflite-micro still ask for CMake 3.5, which CMake 4 warns about. CMake runs
+        # as a child of this process, so it reads this and applies the 3.10 policies to them.
+        os.environ.setdefault("CMAKE_POLICY_VERSION_MINIMUM", "3.10")
         esp32.add_src_cmake(
             "if(TARGET __idf_esphome__micro-opus)\n"
             "    target_compile_options(__idf_esphome__micro-opus PRIVATE -Wno-maybe-uninitialized)\n"
