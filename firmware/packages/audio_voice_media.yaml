@@ -657,6 +657,30 @@ number:
     internal: true
 
 switch:
+  # Microphone off: the mic stays muted, and neither the wake word nor push-to-talk can open it
+  - platform: template
+    name: "Microphone"
+    id: sw_microphone
+    icon: "mdi:microphone"
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    entity_category: config
+    on_turn_on:
+      - microphone.unmute: board_mic
+      - script.execute: script_rearm_wake_word
+      - script.execute: script_va_set_idle_ui
+      - script.execute: script_refresh_settings_ui
+    on_turn_off:
+      - micro_wake_word.stop:
+      - if:
+          condition:
+            voice_assistant.is_running:
+          then:
+            - script.execute: script_cancel_voice_assistant
+      - microphone.mute: board_mic
+      - script.execute: script_va_set_idle_ui
+      - script.execute: script_refresh_settings_ui
+
   - platform: template
     name: "Wake Word"
     id: sw_wake_word
@@ -730,7 +754,7 @@ interval:
   - interval: 2s
     then:
       - lambda: |-
-          if (id(board_mic).get_mute_state() && !id(va_chime_guard).is_running()) {
+          if (id(board_mic).get_mute_state() && !id(va_chime_guard).is_running() && id(sw_microphone).state) {
             ESP_LOGW("voice", "Mic was left muted after the wake chime; unmuting");
             id(board_mic).set_mute_state(false);
           }
@@ -742,6 +766,7 @@ interval:
           condition:
             and:
               - switch.is_on: sw_wake_word
+              - switch.is_on: sw_microphone
               - lambda: "return !id(is_system_off) && !id(g_album_art_fetching);"
               - api.connected:
               - not: voice_assistant.is_running
@@ -758,6 +783,7 @@ script:
           condition:
             and:
               - switch.is_on: sw_wake_word
+              - switch.is_on: sw_microphone
               - lambda: "return !id(is_system_off) && !id(g_album_art_fetching);"
               - api.connected:
               - not: voice_assistant.is_running
@@ -769,9 +795,11 @@ script:
     mode: restart
     then:
       - lambda: |-
-          const bool ww_on = id(sw_wake_word).state;
-          argus::set_label(id(lbl_va_status), ww_on ? "State: Ready (Idle)" : "State: Muted", 0x988EB2U);
-          argus::set_label(id(lbl_va_banner), ww_on ? "Voice: Ready (Okay Nabu)" : "Voice: Muted", ww_on ? 0xC4B5FDU : 0xEF4444U);
+          const bool mic_on = id(sw_microphone).state;
+          const bool ww_on = mic_on && id(sw_wake_word).state;
+          argus::set_label(id(lbl_va_status), !mic_on ? "State: Mic Off" : (ww_on ? "State: Ready (Idle)" : "State: Muted"), 0x988EB2U);
+          argus::set_label(id(lbl_va_banner), !mic_on ? "Voice: Mic Off" : (ww_on ? "Voice: Ready (Okay Nabu)" : "Voice: Muted"),
+                           ww_on ? 0xC4B5FDU : 0xEF4444U);
 
   - id: script_start_va_session
     mode: restart
@@ -786,6 +814,7 @@ script:
           condition:
             and:
               - lambda: "return !id(is_system_off);"
+              - switch.is_on: sw_microphone
               - api.connected:
           then:
             - if:
@@ -894,7 +923,11 @@ script:
     mode: restart
     then:
       - delay: ${va_chime_guard_ms}ms
-      - microphone.unmute: board_mic
+      - if:
+          condition:
+            switch.is_on: sw_microphone
+          then:
+            - microphone.unmute: board_mic
 
   # Dips loud media after a wake word onset, so the rest of "Okay Nabu" or a repeat clears the speaker bleed
   - id: script_ww_preduck
@@ -1348,10 +1381,15 @@ script:
           then:
             - script.execute: script_cancel_voice_assistant
           else:
-            - micro_wake_word.stop:
-            - script.execute:
-                id: script_start_va_session
-                wake_word_str: ""
+            # With the microphone off, push-to-talk does nothing
+            - if:
+                condition:
+                  switch.is_on: sw_microphone
+                then:
+                  - micro_wake_word.stop:
+                  - script.execute:
+                      id: script_start_va_session
+                      wake_word_str: ""
 
   - id: script_show_music_loading
     mode: restart

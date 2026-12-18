@@ -1245,14 +1245,15 @@ widgets:
                                   id: script_play_ui_chime
                                   chime_id: 2
                         - script.execute: script_refresh_settings_ui
+                  # Microphone off blocks the wake word and push-to-talk (sw_microphone)
                   - label:
                       x: 16
                       y: 94
-                      text: "Wake Word"
+                      text: "Microphone"
                       text_color: 0xFFFFFF
                       text_font: comfortaa_17
                   - switch:
-                      id: micSwitch
+                      id: microphoneSwitch
                       x: 294
                       y: 86
                       width: 70
@@ -1272,19 +1273,52 @@ widgets:
                             condition:
                               lambda: "return x;"
                             then:
+                              - switch.turn_on: sw_microphone
+                            else:
+                              - switch.turn_off: sw_microphone
+                  - label:
+                      x: 16
+                      y: 142
+                      text: "Wake Word"
+                      text_color: 0xFFFFFF
+                      text_font: comfortaa_17
+                  - switch:
+                      id: micSwitch
+                      x: 294
+                      y: 134
+                      width: 70
+                      height: 36
+                      bg_color: 0x3A3E4B
+                      bg_opa: 100%
+                      radius: 9999
+                      # Dimmed and locked while the microphone is off
+                      disabled:
+                        opa: 40%
+                      checked:
+                        bg_color: 0x3A3E4B
+                      indicator:
+                        checked:
+                          bg_color: 0x8E7CC3
+                      knob:
+                        bg_color: 0xFFFFFF
+                      on_value:
+                        - if:
+                            condition:
+                              lambda: "return x;"
+                            then:
                               - switch.turn_on: sw_wake_word
                             else:
                               - switch.turn_off: sw_wake_word
                   - label:
                       x: 16
-                      y: 142
+                      y: 190
                       text: "Voice Replies"
                       text_color: 0xFFFFFF
                       text_font: comfortaa_17
                   - button:
                       id: voiceModeButton
                       x: 204
-                      y: 134
+                      y: 182
                       width: 160
                       height: 36
                       bg_color: 0x1E1F24
@@ -1548,6 +1582,7 @@ widgets:
         - script.execute: script_push_to_talk
       widgets:
         - label:
+            id: aiButtonIcon
             align: CENTER
             text: "\U000F036C"
             text_font: mdi_icons_30
