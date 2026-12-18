@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `CLIMATE`: the dial takes the left half, with the steppers in its open bottom. `MODE` and `QUICK SET` sections take the right half. The status line takes the dial color.
 - One secondary button style (dark fill, grey border, lavender when active) across all tabs. Lit `LIGHTS` tiles get a lavender border.
 - `SETTINGS`: Display and Audio rows share one spacing, and the Speaker and Wake Word icons are gone. The read-only `HOME` dials have no knob.
+- The panel waits for ESPHome's `on_client_synced` instead of a fixed 500 ms after Home Assistant connects.
+- Wi-Fi roaming scans are off (`post_connect_roaming: false`), because they can interrupt audio. Turn them on in a home with several access points.
 
 ### Fixed
 - Long spoken answers no longer go silent about 12 s after Home Assistant finishes the command.

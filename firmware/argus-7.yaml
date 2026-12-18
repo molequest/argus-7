@@ -262,8 +262,8 @@ api:
                         decibel_reduction: 0
                         duration: 0.02s
 
-  on_client_connected:
-    - delay: 500ms
+  # Runs once the client has its entity list and first states
+  on_client_synced:
     - script.execute: sync_all_lights_ui
     - script.execute: script_refresh_climate_status
     - delay: 250ms
@@ -319,6 +319,8 @@ wifi:
   power_save_mode: none
   reboot_timeout: 0s
   fast_connect: false
+  # Roaming scans leave the channel and can interrupt audio. Set this to true with several access points.
+  post_connect_roaming: false
   networks:
     - ssid: !secret wifi_ssid
       password: !secret wifi_password

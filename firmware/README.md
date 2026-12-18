@@ -51,13 +51,13 @@ The amplifier stays off until audio plays, and turns off again after the audio s
 
 ## Behavior
 
-- **Memory**: Wi-Fi and lwIP buffers stay in internal RAM (`CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` is off). Keep at least 120 KB of internal DIRAM free. The latest build (ESPHome `2026.12.1`, ESP-IDF `6.1.1`) uses `53.6%` flash and leaves `201,813 B` DIRAM free.
+- **Memory**: Wi-Fi and lwIP buffers stay in internal RAM (`CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` is off). Keep at least 120 KB of internal DIRAM free. The latest build (ESPHome `2026.12.1`, ESP-IDF `6.1.1`) uses `53.6%` flash and leaves `201,653 B` DIRAM free.
 - **Volume**: 0 to 100%. Each boot sets 65% (`default_volume` in `packages/audio_voice_media.yaml`).
 - **Wake chime**: after the wake word, a 0.3 s chime plays. The microphone ignores input for 300 ms (`va_chime_guard_ms`), so the chime does not start the command.
 - **Speaker**: one internal 3 W 8 ohm cavity speaker. Music Assistant applies the 300 Hz high-pass and cavity EQ. The firmware does not.
 - **Radar**: the LD2450 runs at 256000 baud on `GPIO43/44`. The link counts as lost after 10 s without a valid frame. When the radar sees no one, the screen turns off after the screen sleep delay (15 s by default, or Never).
 - **Battery**: read on `GPIO2` through a 100k/100k divider. The firmware shows USB power when the charger holds the cell at its float voltage, when the voltage rises, or when no cell is fitted. With no cell, the divider reads above 4.40 V. Readings taken during audio are skipped.
-- **Wi-Fi**: one network with a static address. Wi-Fi and the API use `reboot_timeout: 0s`, so a lost connection does not restart the device. `api: max_connections: 6` (with `CONFIG_LWIP_MAX_SOCKETS: "12"`) lets Home Assistant and log viewers connect concurrently.
+- **Wi-Fi**: one network with a static address. Wi-Fi and the API use `reboot_timeout: 0s`, so a lost connection does not restart the device. `post_connect_roaming: false` stops scans that can interrupt audio. Set it to `true` with several access points. `api: max_connections: 6` (with `CONFIG_LWIP_MAX_SOCKETS: "12"`) lets Home Assistant and log viewers connect concurrently.
 - **Weather card**: shows outdoor values only. The temperature shows `--°` before data arrives, and detail rows appear only when their entity has a value. Set the entities, attributes and units in `user_config.yaml`.
 - **Thermostat**: the CLIMATE tab sets the target, mode and eco preset of `climate_entity` through Home Assistant actions. The modes and presets come from the thermostat itself. The panel sends no target while the thermostat is off or in eco. Details: [`../UI/README.md`](../UI/README.md#thermostat).
 
