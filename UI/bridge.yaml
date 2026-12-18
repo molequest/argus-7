@@ -78,6 +78,21 @@ script:
           const bool mic_on = id(sw_wake_word).state;
           argus::set_checked(id(micSwitch), mic_on);
 
+          // Microphone off: dim the wake word switch and show the push-to-talk button as muted
+          const bool mic_enabled = id(sw_microphone).state;
+          argus::set_checked(id(microphoneSwitch), mic_enabled);
+          if (id(micSwitch) != nullptr) {
+            if (mic_enabled) lv_obj_clear_state(id(micSwitch), LV_STATE_DISABLED);
+            else lv_obj_add_state(id(micSwitch), LV_STATE_DISABLED);
+          }
+          static int s_last_ptt_mic = -1;
+          if (id(aiButton) != nullptr && s_last_ptt_mic != (mic_enabled ? 1 : 0)) {
+            s_last_ptt_mic = mic_enabled ? 1 : 0;
+            lv_obj_set_style_bg_color(id(aiButton), lv_color_hex(mic_enabled ? 0x8E7CC3U : 0x1E1F24U), LV_PART_MAIN);
+            argus::set_label(id(aiButtonIcon), mic_enabled ? "\U000F036C" : "\U000F036D",
+                             mic_enabled ? 0xFFFFFFU : 0xEF4444U);
+          }
+
           if (id(voiceModeButtonLabel) != nullptr) {
             const std::string mode = id(sel_voice_response_mode).current_option();
             const char *short_mode = (mode == "Chimes Only (Silent TTS)") ? "Chimes Only"

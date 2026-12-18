@@ -23,7 +23,7 @@ The display is 800x480 in its native orientation. GT911 touch is read every 16 m
   - **HOME**: top row holds the room temperature and humidity dials and `WEATHER`. Bottom row holds full-width `NOW PLAYING` (`128x128` album art, CJK/Cyrillic/Vietnamese song and artist labels, previous/play-pause/next controls, and a volume slider). See [Weather card](#weather-card).
   - **LIGHTS**: all six rooms on one page as two-column tiles (`room_tile.yaml`). A lit room's tile has a lavender border. Each tile has a switch, brightness slider, OFF/brightness readout, and a shared warmth and 7-color panel synced live from Home Assistant. See [Lights](#lights).
   - **CLIMATE**: one full-width card (`climateThermostatCard`). The left half holds the house thermostat dial with state-driven colors and `-` and `+` steppers. The right half holds `MODE` (mode cycling and ECO) and `QUICK SET` `67°F`/`70°F`/`72°F` (`19°C`/`21°C`/`22°C`) quick-target presets. See [Thermostat](#thermostat).
-  - **SETTINGS**: four cards for Display & Units (temperature and time units, auto brightness, sleep delay), Audio & Voice (speaker and wake-word switches, voice reply mode), Network (Wi-Fi, address, signal, Home Assistant link), and System (off, restart, diagnostics), synced live with Home Assistant entities.
+  - **SETTINGS**: four cards for Display & Units (temperature and time units, auto brightness, sleep delay), Audio & Voice (speaker, microphone and wake-word switches, voice reply mode), Network (Wi-Fi, address, signal, Home Assistant link), and System (off, restart, diagnostics), synced live with Home Assistant entities.
 - A unified `46 px` bottom dock holds the clock on the left, the four tabs in the center, and the push-to-talk microphone button and battery status on the right. The battery icon shows the charge level while discharging, a bolt inside the battery while charging, and a plug with "USB" when no cell is fitted.
 - **Diagnostics** (`page_hud`) uses a dark purple terminal palette with a `DIAGNOSTICS` header, live clock, `HOME`/`OFF`/`RESTART` buttons, six uniform cards (`SYSTEM`, `RADAR`, `VOICE`, `ENVIRONMENT`, `NETWORK`, `AUDIO`), and a bottom voice/media status strip. It opens from SETTINGS > DIAGNOSTICS, or by voice ("show the debug screen").
 
@@ -35,7 +35,7 @@ Before data arrives, values show `--`. Buttons, dropdowns and switches are at le
 
 - Cards: `0x2A2C34` with a 60% white border and `13 px` corners. Small capital headers appear only on cards with more than one group of controls (SETTINGS, and `MODE` and `QUICK SET` on CLIMATE).
 - Primary actions (play, previous, next, `-` and `+`) are round lavender buttons.
-- Secondary buttons have a dark fill, `10 px` corners and a 2 px grey border. When active or selected they turn lavender (`argus::style_secondary_button`). Red is only for OFF and RESTART.
+- Secondary buttons have a dark fill, `10 px` corners and a 2 px grey border. When active or selected they turn lavender (`argus::style_secondary_button`). Red is only for OFF, RESTART, and the muted microphone on the push-to-talk button.
 - A knob on a dial means it can be dragged. The read-only HOME dials have none.
 
 ## Thermostat

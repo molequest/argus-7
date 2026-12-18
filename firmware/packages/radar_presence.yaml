@@ -352,6 +352,7 @@ script:
           condition:
             and:
               - switch.is_on: sw_wake_word
+              - switch.is_on: sw_microphone
               - api.connected:
               - not: voice_assistant.is_running
           then:

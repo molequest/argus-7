@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `Microphone` switch in `SETTINGS` and Home Assistant. Off keeps the mic muted, stops the wake word and push-to-talk, dims the `Wake Word` switch, and shows a red microphone-off icon on the push-to-talk button.
 - Today's high and low as the last weather detail row (`weather_high_entity`, `weather_low_entity`).
 
 ### Changed
