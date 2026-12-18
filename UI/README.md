@@ -21,8 +21,8 @@ The display is 800x480 in its native orientation. GT911 touch is read every 16 m
 
 - **Home dashboard** (`canvas_1`) has four tabs:
   - **HOME**: top row holds the room temperature and humidity dials and `WEATHER`. Bottom row holds full-width `NOW PLAYING` (`128x128` album art, CJK/Cyrillic/Vietnamese song and artist labels, previous/play-pause/next controls, and a volume slider). See [Weather card](#weather-card).
-  - **LIGHTS**: all six rooms on one page as two-column tiles (`room_tile.yaml`) with a switch, brightness slider, OFF/brightness readout, and a shared warmth and 7-color panel synced live from Home Assistant. See [Lights](#lights).
-  - **CLIMATE**: one full-width card (`climateThermostatCard`) with the house thermostat dial, state-driven dial colors, `-` and `+` steppers, `67°F`/`70°F`/`72°F` (`19°C`/`21°C`/`22°C`) quick-target presets, mode cycling, and ECO toggle. See [Thermostat](#thermostat).
+  - **LIGHTS**: all six rooms on one page as two-column tiles (`room_tile.yaml`). A lit room's tile has a lavender border. Each tile has a switch, brightness slider, OFF/brightness readout, and a shared warmth and 7-color panel synced live from Home Assistant. See [Lights](#lights).
+  - **CLIMATE**: one full-width card (`climateThermostatCard`). The left half holds the house thermostat dial with state-driven colors and `-` and `+` steppers. The right half holds `MODE` (mode cycling and ECO) and `QUICK SET` `67°F`/`70°F`/`72°F` (`19°C`/`21°C`/`22°C`) quick-target presets. See [Thermostat](#thermostat).
   - **SETTINGS**: four cards for Display & Units (temperature and time units, auto brightness, sleep delay), Audio & Voice (speaker and wake-word switches, voice reply mode), Network (Wi-Fi, address, signal, Home Assistant link), and System (off, restart, diagnostics), synced live with Home Assistant entities.
 - A unified `46 px` bottom dock holds the clock on the left, the four tabs in the center, and the push-to-talk microphone button and battery status on the right. The battery icon shows the charge level while discharging, a bolt inside the battery while charging, and a plug with "USB" when no cell is fitted.
 - **Diagnostics** (`page_hud`) uses a dark purple terminal palette with a `DIAGNOSTICS` header, live clock, `HOME`/`OFF`/`RESTART` buttons, six uniform cards (`SYSTEM`, `RADAR`, `VOICE`, `ENVIRONMENT`, `NETWORK`, `AUDIO`), and a bottom voice/media status strip. It opens from SETTINGS > DIAGNOSTICS, or by voice ("show the debug screen").
@@ -30,6 +30,13 @@ The display is 800x480 in its native orientation. GT911 touch is read every 16 m
 Room names, entities and units come from substitutions in [`../firmware/user_config.yaml`](../firmware/user_config.yaml). Nothing in this folder holds a home value.
 
 Before data arrives, values show `--`. Buttons, dropdowns and switches are at least 36 px on each side. Sliders get a 16 px touch margin around the drawn bar.
+
+## Visual Conventions
+
+- Cards: `0x2A2C34` with a 60% white border and `13 px` corners. Small capital headers appear only on cards with more than one group of controls (SETTINGS, and `MODE` and `QUICK SET` on CLIMATE).
+- Primary actions (play, previous, next, `-` and `+`) are round lavender buttons.
+- Secondary buttons have a dark fill, `10 px` corners and a 2 px grey border. When active or selected they turn lavender (`argus::style_secondary_button`). Red is only for OFF and RESTART.
+- A knob on a dial means it can be dragged. The read-only HOME dials have none.
 
 ## Thermostat
 
@@ -39,11 +46,11 @@ The CLIMATE tab controls the `climate_entity` thermostat. Home Assistant stays t
 - The `-` and `+` buttons change the target by one degree. Several taps in a row send one value.
 - The panel shows its own value for up to 15 seconds, until Home Assistant reports it. If Home Assistant does not, the dial goes back to the real target.
 - The panel sends no target while the thermostat is off or in its eco preset, because many thermostats refuse it then.
-- The status line shows what the thermostat is doing: HEATING, COOLING, IDLE or OFF, and ECO when that preset is on.
+- The status line shows what the thermostat is doing: HEATING, COOLING, IDLE or OFF, and ECO when that preset is on. It takes the dial color, and grey when off or offline.
 - The dial arc color reflects live thermostat state (orange while heating, lavender while cooling, green in eco, muted lavender while idle, dark grey when off or offline).
-- Three quick-target preset buttons (`67°F`, `70°F`, `72°F`) sit below the dial and automatically convert to `19°C`, `21°C`, and `22°C` when Celsius is selected.
+- Three quick-target preset buttons (`67°F`, `70°F`, `72°F`) sit under `QUICK SET` and automatically convert to `19°C`, `21°C`, and `22°C` when Celsius is selected.
 - The mode button steps through the thermostat's own modes, from its `hvac_modes` attribute. With heat and off, one tap switches between them. Taps in a row pick a mode, and the panel sends one value.
-- The ECO button appears only when the thermostat has an `eco` preset. It switches between `eco` and `none`, or the first other preset.
+- The ECO button appears only when the thermostat has an `eco` preset. It switches between `eco` and `none`, or the first other preset. Without it, the mode button fills the `MODE` row.
 
 ## Lights
 

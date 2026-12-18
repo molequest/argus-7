@@ -100,9 +100,10 @@ widgets:
                         arc_width: 13
                         arc_opa: 100%
                         arc_rounded: true
+                      # Read-only dial: no knob, so a knob always means "drag me"
                       knob:
-                        bg_color: 0xFFFFFF
-                        pad_all: 5
+                        bg_opa: 0%
+                        pad_all: 0
                   - label:
                       id: actTempDisplayLabel
                       x: 28
@@ -143,9 +144,10 @@ widgets:
                         arc_width: 13
                         arc_opa: 100%
                         arc_rounded: true
+                      # Read-only dial: no knob, so a knob always means "drag me"
                       knob:
-                        bg_color: 0xFFFFFF
-                        pad_all: 5
+                        bg_opa: 0%
+                        pad_all: 0
                   - label:
                       id: humidityDisplayLabel
                       x: 174
@@ -762,7 +764,7 @@ widgets:
                 radius: 13
                 pad_all: 0
                 widgets:
-                  # Thermostat dial. Dragging only changes the number. Lifting the finger sends the target.
+                  # Left half: thermostat dial. Dragging only changes the number. Lifting the finger sends the target.
                   - arc:
                       id: temperatureArc_1
                       on_value:
@@ -774,10 +776,10 @@ widgets:
                         - script.execute:
                             id: script_climate_set_target
                             disp_val: !lambda "return lv_arc_get_value(id(temperatureArc_1));"
-                      x: 147
-                      y: 24
-                      width: 270
-                      height: 270
+                      x: 66
+                      y: 54
+                      width: 300
+                      height: 300
                       value: 50
                       min_value: 0
                       max_value: 100
@@ -797,31 +799,33 @@ widgets:
                         pad_all: 8
                   - label:
                       id: temperatureDisplayLabel_1
-                      x: 192
-                      y: 98
+                      x: 126
+                      y: 143
                       width: 180
                       text: "--°"
                       text_color: 0xFFFFFF
                       text_align: CENTER
                       text_font: comfortaa_80
+                  # Status takes the dial color (see script_refresh_climate_status)
                   - label:
                       id: climateStatusLabel
-                      x: 207
-                      y: 192
+                      x: 141
+                      y: 237
                       width: 150
                       height: 20
                       text: "--"
                       text_color: 0xA1A7B8
                       text_align: CENTER
                       text_font: comfortaa_17
+                  # Steppers sit in the open bottom of the dial
                   - button:
                       id: climateDownButton
                       on_click:
                         - script.execute:
                             id: script_climate_set_target
                             disp_val: !lambda "return lv_arc_get_value(id(temperatureArc_1)) - 1;"
-                      x: 223
-                      y: 236
+                      x: 148
+                      y: 296
                       width: 52
                       height: 52
                       bg_color: 0x8E7CC3
@@ -841,8 +845,8 @@ widgets:
                         - script.execute:
                             id: script_climate_set_target
                             disp_val: !lambda "return lv_arc_get_value(id(temperatureArc_1)) + 1;"
-                      x: 289
-                      y: 236
+                      x: 232
+                      y: 296
                       width: 52
                       height: 52
                       bg_color: 0x8E7CC3
@@ -856,6 +860,72 @@ widgets:
                             text: "+"
                             text_color: 0xFFFFFF
                             clickable: false
+                  # Vertical divider
+                  - obj:
+                      x: 432
+                      y: 28
+                      width: 1
+                      height: 352
+                      bg_color: 0x3A3E4B
+                      bg_opa: 100%
+                      border_width: 0
+                      pad_all: 0
+                  # Right half: MODE and QUICK SET sections, centered as one block
+                  - label:
+                      x: 460
+                      y: 106
+                      text: "MODE"
+                      text_color: 0xFFFFFF
+                      text_font: comfortaa_15
+                  # The mode button steps through the thermostat's own modes. ECO appears when it has an eco preset;
+                  # without it the mode button takes the whole row.
+                  - button:
+                      id: climateModeButton
+                      on_click:
+                        - script.execute: script_climate_toggle_mode
+                      x: 460
+                      y: 136
+                      width: 137
+                      height: 52
+                      bg_color: 0x1E1F24
+                      border_width: 2
+                      border_color: 0x7C8294
+                      border_opa: 100%
+                      radius: 10
+                      text_font: comfortaa_17
+                      widgets:
+                        - label:
+                            id: climateModeButtonLabel
+                            align: CENTER
+                            text: "--"
+                            text_color: 0xFFFFFF
+                            clickable: false
+                  - button:
+                      id: climateEcoButton
+                      on_click:
+                        - script.execute: script_climate_toggle_eco
+                      x: 609
+                      y: 136
+                      width: 137
+                      height: 52
+                      bg_color: 0x1E1F24
+                      border_width: 2
+                      border_color: 0x7C8294
+                      border_opa: 100%
+                      radius: 10
+                      text_font: comfortaa_17
+                      widgets:
+                        - label:
+                            align: CENTER
+                            text: "ECO"
+                            text_color: 0xFFFFFF
+                            clickable: false
+                  - label:
+                      x: 460
+                      y: 220
+                      text: "QUICK SET"
+                      text_color: 0xFFFFFF
+                      text_font: comfortaa_15
                   # Quick-target presets (67 F, 70 F, 72 F)
                   - button:
                       id: climatePreset1Button
@@ -863,10 +933,10 @@ widgets:
                         - script.execute:
                             id: script_climate_set_target
                             disp_val: !lambda 'return (id(sel_temp_unit).current_option() == "Fahrenheit (°F)") ? 67 : static_cast<int>(roundf((67.0f - 32.0f) / 1.8f));'
-                      x: 132
-                      y: 326
-                      width: 92
-                      height: 48
+                      x: 460
+                      y: 250
+                      width: 86
+                      height: 52
                       bg_color: 0x1E1F24
                       border_width: 2
                       border_color: 0x7C8294
@@ -886,10 +956,10 @@ widgets:
                         - script.execute:
                             id: script_climate_set_target
                             disp_val: !lambda 'return (id(sel_temp_unit).current_option() == "Fahrenheit (°F)") ? 70 : static_cast<int>(roundf((70.0f - 32.0f) / 1.8f));'
-                      x: 236
-                      y: 326
-                      width: 92
-                      height: 48
+                      x: 560
+                      y: 250
+                      width: 86
+                      height: 52
                       bg_color: 0x1E1F24
                       border_width: 2
                       border_color: 0x7C8294
@@ -909,10 +979,10 @@ widgets:
                         - script.execute:
                             id: script_climate_set_target
                             disp_val: !lambda 'return (id(sel_temp_unit).current_option() == "Fahrenheit (°F)") ? 72 : static_cast<int>(roundf((72.0f - 32.0f) / 1.8f));'
-                      x: 340
-                      y: 326
-                      width: 92
-                      height: 48
+                      x: 660
+                      y: 250
+                      width: 86
+                      height: 52
                       bg_color: 0x1E1F24
                       border_width: 2
                       border_color: 0x7C8294
@@ -924,59 +994,6 @@ widgets:
                             id: climatePreset3Label
                             align: CENTER
                             text: "72°"
-                            text_color: 0xFFFFFF
-                            clickable: false
-                  # Vertical divider
-                  - obj:
-                      x: 455
-                      y: 28
-                      width: 1
-                      height: 352
-                      bg_color: 0x3A3E4B
-                      bg_opa: 100%
-                      border_width: 0
-                      pad_all: 0
-                  # Right control rail
-                  # The mode button steps through the thermostat's own modes. ECO appears when it has an eco preset.
-                  - button:
-                      id: climateModeButton
-                      on_click:
-                        - script.execute: script_climate_toggle_mode
-                      x: 477
-                      y: 144
-                      width: 168
-                      height: 52
-                      bg_color: 0x1E1F24
-                      border_width: 1
-                      border_color: 0xFFFFFF
-                      border_opa: 100%
-                      radius: 10
-                      text_font: comfortaa_17
-                      widgets:
-                        - label:
-                            id: climateModeButtonLabel
-                            align: CENTER
-                            text: "--"
-                            text_color: 0xFFFFFF
-                            clickable: false
-                  - button:
-                      id: climateEcoButton
-                      on_click:
-                        - script.execute: script_climate_toggle_eco
-                      x: 477
-                      y: 212
-                      width: 168
-                      height: 52
-                      bg_color: 0x1E1F24
-                      border_width: 1
-                      border_color: 0xFFFFFF
-                      border_opa: 100%
-                      radius: 10
-                      text_font: comfortaa_17
-                      widgets:
-                        - label:
-                            align: CENTER
-                            text: "ECO"
                             text_color: 0xFFFFFF
                             clickable: false
         - name: "SETTINGS"
@@ -1195,23 +1212,15 @@ widgets:
                       text_color: 0xFFFFFF
                       text_font: comfortaa_15
                   - label:
-                      id: speakerIcon
                       x: 16
-                      y: 55
-                      text: "\U000F0581"
-                      text_font: mdi_icons_30
-                      text_align: CENTER
-                      text_color: 0xFFFFFF
-                  - label:
-                      x: 54
-                      y: 60
+                      y: 46
                       text: "Speaker"
                       text_color: 0xFFFFFF
                       text_font: comfortaa_17
                   - switch:
                       id: speakerSwitch
                       x: 294
-                      y: 52
+                      y: 38
                       width: 70
                       height: 36
                       bg_color: 0x3A3E4B
@@ -1237,23 +1246,15 @@ widgets:
                                   chime_id: 2
                         - script.execute: script_refresh_settings_ui
                   - label:
-                      id: microphoneIcon
                       x: 16
-                      y: 117
-                      text: "\U000F036D"
-                      text_font: mdi_icons_30
-                      text_align: CENTER
-                      text_color: 0xFFFFFF
-                  - label:
-                      x: 54
-                      y: 122
+                      y: 94
                       text: "Wake Word"
                       text_color: 0xFFFFFF
                       text_font: comfortaa_17
                   - switch:
                       id: micSwitch
                       x: 294
-                      y: 114
+                      y: 86
                       width: 70
                       height: 36
                       bg_color: 0x3A3E4B
@@ -1276,14 +1277,14 @@ widgets:
                               - switch.turn_off: sw_wake_word
                   - label:
                       x: 16
-                      y: 184
+                      y: 142
                       text: "Voice Replies"
                       text_color: 0xFFFFFF
                       text_font: comfortaa_17
                   - button:
                       id: voiceModeButton
                       x: 204
-                      y: 176
+                      y: 134
                       width: 160
                       height: 36
                       bg_color: 0x1E1F24
@@ -1485,7 +1486,7 @@ widgets:
                       height: 44
                       bg_color: 0x1E1F24
                       border_width: 2
-                      border_color: 0xFFFFFF
+                      border_color: 0x7C8294
                       border_opa: 100%
                       radius: 10
                       text_color: 0xFFFFFF
