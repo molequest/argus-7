@@ -175,6 +175,24 @@ def get_effective_aliases_path() -> str:
 
 GENRE_MIX_PREFIX = "Genre Mix: "
 
+# Other spoken names of a genre mix (after _genre_key)
+GENRE_SYNONYMS: dict[str, str] = {
+    "rnb": "r and b and soul",
+    "r n b": "r and b and soul",
+    "r and b": "r and b and soul",
+    "rhythm and blues": "r and b and soul",
+    "soul": "r and b and soul",
+    "soul and r and b": "r and b and soul",
+    "hiphop": "hip hop",
+    "rap": "hip hop",
+    "hip hop and rap": "hip hop",
+    "edm": "electronic",
+    "electronica": "electronic",
+}
+_RE_GENRE_REQUEST: re.Pattern[str] = re.compile(
+    r"^(?P<some>(?:some|any|a little|a bit of|my|the) )?(?P<genre>.+?)(?P<kind> (?:music|mix|songs|tunes))?$"
+)
+
 
 def load_artist_aliases(path: str) -> dict[str, list[str]]:
     """Native-script artist name -> English aliases, from server-ops/scripts/build_musicsync_aliases.py output.
@@ -629,6 +647,28 @@ def match_album_by_artist(title: str, artist: str, db_path: str, min_confidence:
     return best if best_score >= min_confidence else None
 
 
+def _genre_key(text: str) -> str:
+    """Normalize a genre name so that "R&B", "R and B", and "r & b" are equal."""
+    return " ".join(normalize_for_matching(text).replace("&", " and ").split())
+
+
+def match_genre_mix(query: str, db_path: str, *, bare: bool = False) -> dict[str, Any] | None:
+    """Return the genre mix for a request such as "some country music", "rnb mix", or "some jazz".
+
+    The genre must match in full, so "Roxy Music" and "Some Girls" go to the normal search.
+    A bare genre ("jazz") can also be an artist or a title, so it counts only with bare=True.
+    """
+    match = _RE_GENRE_REQUEST.match(_genre_key(query))
+    if match is None or not (bare or match["some"] or match["kind"]):
+        return None
+    wanted = GENRE_SYNONYMS.get(match["genre"], match["genre"])
+    for cand in search_catalog_fts(db_path, GENRE_MIX_PREFIX, media_type_hint="playlist", limit=100):
+        name = str(cand["name"])
+        if name.startswith(GENRE_MIX_PREFIX) and _genre_key(name[len(GENRE_MIX_PREFIX) :]) == wanted:
+            return {**cand, "name": f"{name[len(GENRE_MIX_PREFIX) :]} music", "score": 1.0}
+    return None
+
+
 async def _paginate_library(
     fetcher: Callable[..., Coroutine[Any, Any, Sequence[Any]]],
     limit: int,
@@ -894,6 +934,13 @@ async def resolve_query(query: str, mode: str = "play", media_type: str | None =
         )
 
     db_path = get_effective_db_path()
+    if media_type in (None, "", "auto", "playlist"):
+        genre_mix = match_genre_mix(cleaned_q, db_path)
+        if genre_mix is not None:
+            _LOGGER.info("Resolved genre mix: '%s' -> %s", query, genre_mix["uri"])
+            # The mixes have a fixed order for a week, so a request always shuffles them
+            return _candidate_result(genre_mix, "shuffle")
+
     track_by_artist = (
         parse_track_by_artist(cleaned_q) if media_type in (None, "", "auto", "track", "song", "album") else None
     )
@@ -926,6 +973,12 @@ async def resolve_query(query: str, mode: str = "play", media_type: str | None =
     local_cand: dict[str, Any] | None = None
     if os.path.exists(db_path) and media_type not in ("track", "song") and track_by_artist is None:
         candidate = match_local_catalog(cleaned_q, db_path, mode=mode, media_type_hint=media_type)
+        # An artist or album with exactly this name wins over a bare genre. "Jazzy" does not.
+        same_name = candidate is not None and _genre_key(str(candidate["name"])) == _genre_key(cleaned_q)
+        if media_type in (None, "", "auto", "playlist") and not same_name:
+            genre_mix = match_genre_mix(cleaned_q, db_path, bare=True)
+            if genre_mix is not None:
+                return _candidate_result(genre_mix, "shuffle")
         if candidate is not None:
             # The local catalog holds no tracks. A fuzzy match without a media type is kept, and
             # the library search below can still find a better track ("Song 2").
