@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Today's high and low as the last weather detail row (`weather_high_entity`, `weather_low_entity`).
+
+### Changed
+- The weather icon and temperature are centered, with the condition and "feels like" centered below them.
+
+### Removed
+- Removed the room temperature and humidity card from the `CLIMATE` tab and the `ROOM` header from the `HOME` room card.
+
 ## [1.0.0] - 2026-12-15
 
 ### Added

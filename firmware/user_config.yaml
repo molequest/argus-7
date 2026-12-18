@@ -30,6 +30,11 @@ weather_rain_entity: "sensor.openweathermap_rain_intensity"
 weather_wind_entity: "sensor.openweathermap_wind_speed"
 weather_uv_entity: "sensor.openweathermap_uv_index"
 weather_cloud_entity: "sensor.openweathermap_cloud_coverage"
+# Today's high and low, in the outdoor temperature unit. Home Assistant weather entities
+# have no forecast attributes, so these are usually template sensors that call
+# weather.get_forecasts. The row stays hidden until one of them has a value.
+weather_high_entity: "sensor.weather_today_high"
+weather_low_entity: "sensor.weather_today_low"
 # Leave an attribute empty to read the entity's state. To read a value from the weather
 # entity itself, set the entity above to the weather entity and the attribute to its name,
 # for example weather_wind_entity: "weather.home" and weather_wind_attribute: "wind_speed".

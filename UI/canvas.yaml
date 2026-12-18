@@ -63,7 +63,7 @@ widgets:
           scrollable: false
           scrollbar_mode: "OFF"
           widgets:
-            # Top-left Room sensors card
+            # Top-left room sensors card: temperature and humidity dials
             - obj:
                 id: homeClimateDisplay
                 scrollable: false
@@ -80,19 +80,10 @@ widgets:
                 radius: 13
                 pad_all: 0
                 widgets:
-                  - label:
-                      id: climateLabel
-                      x: 16
-                      y: 12
-                      width: 120
-                      height: 20
-                      text: "ROOM"
-                      text_color: 0xFFFFFF
-                      text_font: comfortaa_15
                   - arc:
                       id: actTempArc
                       x: 16
-                      y: 46
+                      y: 33
                       width: 128
                       height: 128
                       value: 50
@@ -115,7 +106,7 @@ widgets:
                   - label:
                       id: actTempDisplayLabel
                       x: 28
-                      y: 92
+                      y: 79
                       width: 104
                       height: 34
                       text: "--°"
@@ -125,7 +116,7 @@ widgets:
                   - label:
                       id: actTempLabel
                       x: 16
-                      y: 182
+                      y: 169
                       width: 128
                       height: 18
                       text: "TEMP"
@@ -135,7 +126,7 @@ widgets:
                   - arc:
                       id: humidityArc
                       x: 162
-                      y: 46
+                      y: 33
                       width: 128
                       height: 128
                       value: 50
@@ -158,7 +149,7 @@ widgets:
                   - label:
                       id: humidityDisplayLabel
                       x: 174
-                      y: 92
+                      y: 79
                       width: 104
                       height: 34
                       text: "--%"
@@ -168,14 +159,14 @@ widgets:
                   - label:
                       id: humidityLabel
                       x: 162
-                      y: 182
+                      y: 169
                       width: 128
                       height: 18
                       text: "HUMIDITY"
                       text_color: 0xA1A7B8
                       text_align: CENTER
                       text_font: comfortaa_15
-            # Top-right Weather card. Detail rows appear when Home Assistant has data for them.
+            # Top-right Weather card. Detail rows appear when Home Assistant has data for them. They stay left-aligned.
             - obj:
                 id: homeWeatherDisplay
                 scrollable: false
@@ -192,47 +183,64 @@ widgets:
                 radius: 13
                 pad_all: 0
                 widgets:
-                  - label:
-                      id: weatherIcon
-                      x: 16
-                      y: 44
-                      text: "\U000F0590"
-                      text_color: 0x7C8294
-                      text_font: mdi_weather_48
-                  - label:
-                      id: weatherTempLabel
-                      x: 70
-                      y: 32
-                      width: 170
-                      height: 82
-                      text: "--°"
-                      text_color: 0xFFFFFF
-                      text_align: LEFT
-                      text_font: comfortaa_80
-                      long_mode: CLIP
+                  # Icon and temperature as one row, centered in the left half whatever the temperature width
+                  - obj:
+                      id: weatherNowRow
+                      x: 0
+                      y: 24
+                      width: 240
+                      height: 92
+                      scrollable: false
+                      scrollbar_mode: "OFF"
+                      bg_opa: 0%
+                      border_width: 0
+                      radius: 0
+                      pad_all: 0
+                      layout:
+                        type: FLEX
+                        flex_flow: ROW
+                        flex_align_main: CENTER
+                        flex_align_cross: CENTER
+                        flex_align_track: CENTER
+                        pad_column: 10
+                      widgets:
+                        - label:
+                            id: weatherIcon
+                            text: "\U000F0590"
+                            text_color: 0x7C8294
+                            text_font: mdi_weather_48
+                        - label:
+                            id: weatherTempLabel
+                            width: SIZE_CONTENT
+                            height: 82
+                            text: "--°"
+                            text_color: 0xFFFFFF
+                            text_font: comfortaa_80
                   - label:
                       id: weatherConditionLabel
-                      x: 18
+                      x: 8
                       y: 124
-                      width: 220
+                      width: 224
                       height: 26
                       text: "--"
                       text_color: 0xFFFFFF
+                      text_align: CENTER
                       text_font: comfortaa_20b
                       long_mode: DOT
                   - label:
                       id: weatherFeelsLabel
-                      x: 18
+                      x: 8
                       y: 158
-                      width: 220
+                      width: 224
                       height: 24
                       hidden: true
                       text: "Feels like --°"
                       text_color: 0xA1A7B8
+                      text_align: CENTER
                       text_font: comfortaa_19
                       long_mode: DOT
                   - obj:
-                      x: 248
+                      x: 240
                       y: 24
                       width: 1
                       height: 172
@@ -242,9 +250,9 @@ widgets:
                       pad_all: 0
                   - obj:
                       id: weatherDetails
-                      x: 262
+                      x: 252
                       y: 24
-                      width: 178
+                      width: 190
                       height: 172
                       scrollable: false
                       scrollbar_mode: "OFF"
@@ -260,7 +268,7 @@ widgets:
                       widgets:
                         - label:
                             id: weatherHumidityLabel
-                            width: 178
+                            width: 190
                             height: 24
                             hidden: true
                             text: "Humidity --%"
@@ -269,7 +277,7 @@ widgets:
                             long_mode: DOT
                         - label:
                             id: weatherWindLabel
-                            width: 178
+                            width: 190
                             height: 24
                             hidden: true
                             text: "Wind --"
@@ -278,7 +286,7 @@ widgets:
                             long_mode: DOT
                         - label:
                             id: weatherVisibilityLabel
-                            width: 178
+                            width: 190
                             height: 24
                             hidden: true
                             text: "Visibility --"
@@ -287,7 +295,7 @@ widgets:
                             long_mode: DOT
                         - label:
                             id: weatherSunLabel
-                            width: 178
+                            width: 190
                             height: 24
                             hidden: true
                             text: "Sunset --"
@@ -296,7 +304,7 @@ widgets:
                             long_mode: DOT
                         - label:
                             id: weatherPrecipLabel
-                            width: 178
+                            width: 190
                             height: 24
                             hidden: true
                             text: "Rain --"
@@ -305,7 +313,7 @@ widgets:
                             long_mode: DOT
                         - label:
                             id: weatherUvLabel
-                            width: 178
+                            width: 190
                             height: 24
                             hidden: true
                             text: "UV --"
@@ -314,10 +322,20 @@ widgets:
                             long_mode: DOT
                         - label:
                             id: weatherCloudLabel
-                            width: 178
+                            width: 190
                             height: 24
                             hidden: true
                             text: "Clouds --%"
+                            text_color: 0xFFFFFF
+                            text_font: comfortaa_19
+                            long_mode: DOT
+                        # Today's high and low, always the last row
+                        - label:
+                            id: weatherHighLowLabel
+                            width: 190
+                            height: 24
+                            hidden: true
+                            text: "High --° / Low --°"
                             text_color: 0xFFFFFF
                             text_font: comfortaa_19
                             long_mode: DOT
@@ -727,126 +745,14 @@ widgets:
           scrollable: false
           scrollbar_mode: "OFF"
           widgets:
-            # Left card: Room Climate
-            - obj:
-                id: climateRoomCard
-                scrollable: false
-                scrollbar_mode: "OFF"
-                x: 0
-                y: 0
-                width: 204
-                height: 408
-                bg_color: 0x2A2C34
-                bg_opa: 100%
-                border_width: 2
-                border_color: 0xFFFFFF
-                border_opa: 60%
-                radius: 13
-                pad_all: 0
-                widgets:
-                  - label:
-                      x: 0
-                      y: 14
-                      width: 204
-                      height: 20
-                      text: "ROOM"
-                      text_color: 0xFFFFFF
-                      text_align: CENTER
-                      text_font: comfortaa_15
-                  - arc:
-                      id: actTempArc_1
-                      x: 39
-                      y: 48
-                      width: 126
-                      height: 126
-                      value: 50
-                      min_value: 0
-                      max_value: 100
-                      adjustable: false
-                      start_angle: 135
-                      end_angle: 45
-                      arc_color: 0x3A3E4B
-                      arc_width: 13
-                      arc_opa: 100%
-                      indicator:
-                        arc_color: 0x8E7CC3
-                        arc_width: 13
-                        arc_opa: 100%
-                        arc_rounded: true
-                      knob:
-                        bg_color: 0xFFFFFF
-                        pad_all: 5
-                  - label:
-                      id: actTempDisplayLabel_1
-                      x: 52
-                      y: 92
-                      width: 100
-                      height: 34
-                      text: "--°"
-                      text_color: 0xFFFFFF
-                      text_align: CENTER
-                      text_font: comfortaa_25
-                  - label:
-                      id: actTempLabel_1
-                      x: 22
-                      y: 180
-                      width: 160
-                      height: 18
-                      text: "TEMP"
-                      text_color: 0xA1A7B8
-                      text_align: CENTER
-                      text_font: comfortaa_15
-                  - arc:
-                      id: humidityArc_1
-                      x: 39
-                      y: 220
-                      width: 126
-                      height: 126
-                      value: 50
-                      min_value: 0
-                      max_value: 100
-                      adjustable: false
-                      start_angle: 135
-                      end_angle: 45
-                      arc_color: 0x3A3E4B
-                      arc_width: 13
-                      arc_opa: 100%
-                      indicator:
-                        arc_color: 0x8E7CC3
-                        arc_width: 13
-                        arc_opa: 100%
-                        arc_rounded: true
-                      knob:
-                        bg_color: 0xFFFFFF
-                        pad_all: 5
-                  - label:
-                      id: humidityDisplayLabel_1
-                      x: 52
-                      y: 264
-                      width: 100
-                      height: 34
-                      text: "--%"
-                      text_color: 0xFFFFFF
-                      text_align: CENTER
-                      text_font: comfortaa_25
-                  - label:
-                      id: humidityLabel_1
-                      x: 22
-                      y: 352
-                      width: 160
-                      height: 18
-                      text: "HUMIDITY"
-                      text_color: 0xA1A7B8
-                      text_align: CENTER
-                      text_font: comfortaa_15
-            # Right card: House Thermostat
+            # House thermostat card (full width)
             - obj:
                 id: climateThermostatCard
                 scrollable: false
                 scrollbar_mode: "OFF"
-                x: 218
+                x: 0
                 y: 0
-                width: 556
+                width: 774
                 height: 408
                 bg_color: 0x2A2C34
                 bg_opa: 100%
@@ -868,7 +774,7 @@ widgets:
                         - script.execute:
                             id: script_climate_set_target
                             disp_val: !lambda "return lv_arc_get_value(id(temperatureArc_1));"
-                      x: 38
+                      x: 147
                       y: 24
                       width: 270
                       height: 270
@@ -891,7 +797,7 @@ widgets:
                         pad_all: 8
                   - label:
                       id: temperatureDisplayLabel_1
-                      x: 83
+                      x: 192
                       y: 98
                       width: 180
                       text: "--°"
@@ -900,7 +806,7 @@ widgets:
                       text_font: comfortaa_80
                   - label:
                       id: climateStatusLabel
-                      x: 98
+                      x: 207
                       y: 192
                       width: 150
                       height: 20
@@ -914,7 +820,7 @@ widgets:
                         - script.execute:
                             id: script_climate_set_target
                             disp_val: !lambda "return lv_arc_get_value(id(temperatureArc_1)) - 1;"
-                      x: 114
+                      x: 223
                       y: 236
                       width: 52
                       height: 52
@@ -935,7 +841,7 @@ widgets:
                         - script.execute:
                             id: script_climate_set_target
                             disp_val: !lambda "return lv_arc_get_value(id(temperatureArc_1)) + 1;"
-                      x: 180
+                      x: 289
                       y: 236
                       width: 52
                       height: 52
@@ -957,7 +863,7 @@ widgets:
                         - script.execute:
                             id: script_climate_set_target
                             disp_val: !lambda 'return (id(sel_temp_unit).current_option() == "Fahrenheit (°F)") ? 67 : static_cast<int>(roundf((67.0f - 32.0f) / 1.8f));'
-                      x: 23
+                      x: 132
                       y: 326
                       width: 92
                       height: 48
@@ -980,7 +886,7 @@ widgets:
                         - script.execute:
                             id: script_climate_set_target
                             disp_val: !lambda 'return (id(sel_temp_unit).current_option() == "Fahrenheit (°F)") ? 70 : static_cast<int>(roundf((70.0f - 32.0f) / 1.8f));'
-                      x: 127
+                      x: 236
                       y: 326
                       width: 92
                       height: 48
@@ -1003,7 +909,7 @@ widgets:
                         - script.execute:
                             id: script_climate_set_target
                             disp_val: !lambda 'return (id(sel_temp_unit).current_option() == "Fahrenheit (°F)") ? 72 : static_cast<int>(roundf((72.0f - 32.0f) / 1.8f));'
-                      x: 231
+                      x: 340
                       y: 326
                       width: 92
                       height: 48
@@ -1022,7 +928,7 @@ widgets:
                             clickable: false
                   # Vertical divider
                   - obj:
-                      x: 346
+                      x: 455
                       y: 28
                       width: 1
                       height: 352
@@ -1036,7 +942,7 @@ widgets:
                       id: climateModeButton
                       on_click:
                         - script.execute: script_climate_toggle_mode
-                      x: 368
+                      x: 477
                       y: 144
                       width: 168
                       height: 52
@@ -1057,7 +963,7 @@ widgets:
                       id: climateEcoButton
                       on_click:
                         - script.execute: script_climate_toggle_eco
-                      x: 368
+                      x: 477
                       y: 212
                       width: 168
                       height: 52
