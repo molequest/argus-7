@@ -231,6 +231,10 @@ script:
                                   if (id(artistDisplayLabel) != nullptr) {
                                     lv_label_set_text(id(artistDisplayLabel), conn ? "Music Assistant Unavail." : "Reconnect Wi-Fi");
                                   }
+      # The icon and text above are a guess. Show the real state again in case nothing changed.
+      - lambda: "id(g_media_display_dirty) = true;"
+      - delay: 3s
+      - script.execute: update_media_display
 
   - id: update_battery_ui
     mode: restart
