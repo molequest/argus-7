@@ -350,7 +350,7 @@ script:
           const int min_range = is_f ? 50 : 10;
           const int max_range = is_f ? 90 : 32;
 
-          if (is_f != (s_last_is_f == 1)) {
+          if ((is_f ? 1 : 0) != s_last_is_f) {
             s_last_is_f = is_f ? 1 : 0;
             lv_obj_t *arcs[2] = {id(temperatureArc_1), id(actTempArc)};
             for (lv_obj_t *a : arcs) {
