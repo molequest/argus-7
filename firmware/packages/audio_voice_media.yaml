@@ -888,6 +888,9 @@ script:
                   id(g_pending_album_art_url) = full_url;
                   id(current_album_art).set_url(full_url);
                 }
+                // The request waits for the server, and http_request cannot split that wait. The picture
+                // itself arrives in short steps.
+                esphome::UnavoidableBlockingScope scope;
                 id(current_album_art).update();
 
   # While media or announcements play: a small cutoff boost against speaker bleed. A boost that grew with
@@ -1206,6 +1209,14 @@ script:
           id: script_va_timeout_abort
           status_text: "Err: Command Timed Out"
           banner_text: "Voice: Processing Timed Out"
+
+  # Home Assistant sends the title, artist, album, and source of a new song one after the other. One
+  # redraw after the last of them keeps the main loop free.
+  - id: script_song_details_changed
+    mode: restart
+    then:
+      - delay: 30ms
+      - script.execute: update_media_display
 
   - id: update_media_display
     mode: restart

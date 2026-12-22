@@ -368,7 +368,7 @@ text_sensor:
     attribute: app_id
     internal: true
     on_value: &refresh_media
-      - script.execute: update_media_display
+      - script.execute: script_song_details_changed
 
   - platform: homeassistant
     id: ha_media_title
@@ -415,12 +415,14 @@ text_sensor:
           if (full_url.rfind(player_host, 0) == 0) {
             full_url = "${mass_base_url}" + full_url.substr(player_host.length());
           }
+          // Music Assistant 2.10 answers only for sizes 80, 160, 256, 512, and 1024. The JPEG decoder halves
+          // 256 to the 128 pixels on screen, which looks smoother than 160 scaled down.
           const size_t sz_pos = full_url.find("size=");
           if (sz_pos != std::string::npos) {
             const size_t amp_pos = full_url.find('&', sz_pos);
-            full_url.replace(sz_pos, (amp_pos != std::string::npos) ? (amp_pos - sz_pos) : (full_url.length() - sz_pos), "size=128");
+            full_url.replace(sz_pos, (amp_pos != std::string::npos) ? (amp_pos - sz_pos) : (full_url.length() - sz_pos), "size=256");
           } else if (full_url.find("/imageproxy") != std::string::npos) {
-            full_url += (full_url.find('?') != std::string::npos ? "&size=128" : "?size=128");
+            full_url += (full_url.find('?') != std::string::npos ? "&size=256" : "?size=256");
           }
           id(g_wanted_album_art_url) = full_url;
           if (full_url != id(g_last_album_art_url)) {

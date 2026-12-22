@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The screen no longer jumps to full brightness when a dark room gives the light sensor only an infrared reading.
 - The screen no longer drops to minimum brightness when direct sunlight saturates the light sensor.
 - With Celsius selected, the temperature dials use the 10 to 32 °C range after a restart. Before, they used 0 to 100.
+- Album covers load with Music Assistant 2.10, which refuses the picture size that the panel asked for before.
 - Album art returns when the same track plays again after idle, or when a stream starts late.
 - The presence line on the diagnostics page keeps the same wording, and stays `OFFLINE` while the radar link is down.
 - Setting `Screen Sleep Delay` to `Never` no longer wakes a panel that is off.
