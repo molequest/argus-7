@@ -339,7 +339,7 @@ script:
           id: display_backlight
           transition_length: 0s
           brightness: !lambda |-
-            if (!id(sw_auto_brightness).state) return 1.00f;
+            if (!id(sw_auto_brightness).state) return id(g_manual_brightness);
             const float target_b = argus::lux_to_brightness(id(g_smoothed_lux));
             id(g_auto_brightness_target) = target_b;
             return target_b;

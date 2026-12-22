@@ -419,12 +419,31 @@ light:
     restore_mode: ALWAYS_ON
     default_transition_length: 0s
     on_turn_on:
+      # Home Assistant can turn the screen on while the dashboard is paused
+      - if:
+          condition:
+            and:
+              - lvgl.is_paused:
+              - lambda: "return !id(is_system_off);"
+          then:
+            - lvgl.resume:
+            - script.execute: script_refresh_time_ui
+            - script.execute: update_media_display
+    on_state:
+      # A brightness set in Home Assistant turns Auto Brightness off. The panel marks its own changes first.
       - lambda: |-
-          if (!id(g_boot_completed) || id(g_internal_backlight_adjustment)) {
-            id(g_internal_backlight_adjustment) = false;
-          } else if (id(sw_auto_brightness).state) {
-            id(sw_auto_brightness).turn_off();
+          static float s_last_brightness = 1.0f;
+          const bool internal = !id(g_boot_completed) || id(g_internal_backlight_adjustment);
+          id(g_internal_backlight_adjustment) = false;
+          if (!id(display_backlight).remote_values.is_on()) return;
+          const float brightness = id(display_backlight).remote_values.get_brightness();
+          const bool changed = fabsf(brightness - s_last_brightness) >= 0.005f;
+          s_last_brightness = brightness;
+          if (internal || !changed) return;
+          id(g_manual_brightness) = brightness;
+          if (id(sw_auto_brightness).state) {
             ESP_LOGI("light", "Manual backlight adjustment detected; Auto Brightness disabled.");
+            id(sw_auto_brightness).turn_off();
           }
 
 display:
@@ -514,6 +533,8 @@ globals:
   - { id: g_media_state_changed, type: bool, restore_value: no, initial_value: 'false' }
   - { id: is_extra_dim, type: bool, restore_value: no, initial_value: 'false' }
   - { id: g_internal_backlight_adjustment, type: bool, restore_value: no, initial_value: 'false' }
+  # Screen brightness while Auto Brightness is off
+  - { id: g_manual_brightness, type: float, restore_value: no, initial_value: '1.0' }
   - { id: is_system_off, type: bool, restore_value: no, initial_value: 'false' }
   - { id: g_speaker_muted, type: bool, restore_value: no, initial_value: 'false' }
   - { id: g_last_vol_touch_ms, type: uint32_t, restore_value: no, initial_value: '0' }

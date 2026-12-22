@@ -351,7 +351,7 @@ switch:
           then:
             - light.turn_on:
                 id: display_backlight
-                brightness: 100%
+                brightness: !lambda "return id(g_manual_brightness);"
       - if:
           condition:
             lambda: "return id(g_boot_completed);"
