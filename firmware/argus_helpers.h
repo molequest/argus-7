@@ -284,12 +284,12 @@ static inline std::string format_sun_time(const std::string &iso, bool is_24hr) 
 // Below this smoothed lux the auto backlight sits at its floor, and the HUD shows [Night]
 static constexpr float kNightLux = 1.5f;
 
-static inline float lux_to_brightness(float lux, uint8_t fail_count) {
+static inline float lux_to_brightness(float lux) {
   constexpr float kMaxLux = 300.0f;
   constexpr float kMinBr = 0.05f;
   constexpr float kMaxBr = 1.00f;
   float target = kMinBr;
-  if (fail_count < 3U && !std::isnan(lux) && lux >= kNightLux) {
+  if (!std::isnan(lux) && lux >= kNightLux) {
     const float clamped = (lux > kMaxLux) ? kMaxLux : lux;
     const float norm = log10f(1.0f + (clamped - kNightLux) / 4.0f) /
                        log10f(1.0f + (kMaxLux - kNightLux) / 4.0f);
@@ -300,7 +300,8 @@ static inline float lux_to_brightness(float lux, uint8_t fail_count) {
 
 // Corrects two TSL2591 readings that the driver cannot turn into lux. With no visible count but some
 // infrared, it divides by zero and returns infinity, although the room is dark. At a full ADC count
-// it returns NaN, although the light is very bright. A real sensor fault stays NaN.
+// it returns NaN, although the light is very bright. A failed sensor sends nothing, and the timeout
+// filter in power_env_sensors.yaml reports it.
 static inline float clean_lux(float lux, float full, float infrared) {
   constexpr float kAdcFull = 36863.0f;      // 100 ms integration time
   constexpr float kSaturatedLux = 6000.0f;  // Upper limit at medium gain

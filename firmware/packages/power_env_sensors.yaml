@@ -72,11 +72,20 @@ sensor:
       id: room_lux
       filters:
         - lambda: "return argus::clean_lux(x, id(tsl2591_full).state, id(tsl2591_ir).state);"
+        # The driver sends nothing when the sensor stops answering. NaN then marks the fault.
+        - timeout: 10s
         # throttle comes first. After delta, it would drop a change that delta does not send again.
         - throttle: 3s
         - or:
             - delta: 1.0
             - heartbeat: 30s
+      on_value:
+        - lambda: |-
+            if (!std::isnan(x)) return;
+            id(g_lux_fail_count) = 3U;
+            // Assume a normally lit room, so the screen stays readable and still wakes
+            id(g_smoothed_lux) = 20.0f;
+            id(g_auto_brightness_target) = argus::lux_to_brightness(id(g_smoothed_lux));
       on_raw_value:
         - lambda: |-
             const float raw_lux = argus::clean_lux(x, id(tsl2591_full).state, id(tsl2591_ir).state);
@@ -108,7 +117,7 @@ sensor:
               }
               if (id(g_smoothed_lux) < 0.0f) id(g_smoothed_lux) = 0.0f;
             }
-            id(g_auto_brightness_target) = argus::lux_to_brightness(id(g_smoothed_lux), id(g_lux_fail_count));
+            id(g_auto_brightness_target) = argus::lux_to_brightness(id(g_smoothed_lux));
         # Live diagnostics pause during playback, so the HUD light lines also update here.
         # The lux line waits for a 1 lx change to keep redraws down.
         - if:
