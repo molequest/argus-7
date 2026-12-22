@@ -19,7 +19,6 @@ sensor:
         - offset: -0.89
         - round: 1
         - delta: 0.15
-        - throttle: 30s
       on_value:
         - lambda: |-
             if (std::isnan(x)) {
@@ -41,7 +40,6 @@ sensor:
         - clamp: { min_value: 0.0, max_value: 100.0 }
         - round: 1
         - delta: 1.0
-        - throttle: 30s
       on_value:
         - lambda: |-
             if (std::isnan(x)) {
@@ -82,10 +80,11 @@ sensor:
       id: room_lux
       filters:
         - lambda: "return argus::clean_lux(x, id(tsl2591_full).state, id(tsl2591_ir).state);"
+        # throttle comes first. After delta, it would drop a change that delta does not send again.
+        - throttle: 3s
         - or:
             - delta: 1.0
             - heartbeat: 30s
-        - throttle: 3s
       on_raw_value:
         - lambda: |-
             const float raw_lux = argus::clean_lux(x, id(tsl2591_full).state, id(tsl2591_ir).state);
@@ -240,8 +239,7 @@ sensor:
     accuracy_decimals: 0
     update_interval: 15s
     filters:
-      - delta: 1.0
-      - throttle: 15s
+      - delta: 0.5
     lambda: "return static_cast<float>(id(g_battery_displayed_pct));"
 
   - platform: template
@@ -255,7 +253,6 @@ sensor:
     update_interval: 30s
     filters:
       - delta: 0.02
-      - throttle: 30s
     lambda: "return id(battery_voltage_raw).has_state() ? id(battery_voltage_raw).state : 0.0f;"
 
 binary_sensor:

@@ -106,7 +106,6 @@ sensor:
     update_interval: 60s
     filters:
       - delta: 0.5
-      - throttle: 60s
     on_value:
       - lvgl.label.update:
           id: lbl_sys_temp
@@ -119,7 +118,6 @@ sensor:
     update_interval: 30s
     filters:
       - delta: 2.0
-      - throttle: 30s
     on_value:
       - script.execute: script_refresh_wifi_ui
       - script.execute: script_update_hud_network_labels
