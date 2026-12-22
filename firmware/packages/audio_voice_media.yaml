@@ -1416,10 +1416,12 @@ script:
           then:
             - script.execute: script_cancel_voice_assistant
           else:
-            # With the microphone off, push-to-talk does nothing
+            # With the microphone or the panel off, push-to-talk does nothing
             - if:
                 condition:
-                  switch.is_on: sw_microphone
+                  and:
+                    - switch.is_on: sw_microphone
+                    - lambda: "return !id(is_system_off);"
                 then:
                   - micro_wake_word.stop:
                   - script.execute:
