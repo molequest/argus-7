@@ -488,6 +488,8 @@ globals:
   - { id: g_album_art_fetching, type: bool, restore_value: no, initial_value: 'false' }
   - { id: g_album_art_fetch_ms, type: uint32_t, restore_value: no, initial_value: '0' }
   - { id: g_last_album_art_url, type: std::string, restore_value: no, initial_value: '""' }
+  # The art that Home Assistant reports for the current track, shown or not
+  - { id: g_wanted_album_art_url, type: std::string, restore_value: no, initial_value: '""' }
   - { id: g_pending_album_art_url, type: std::string, restore_value: no, initial_value: '""' }
   - { id: g_api_disconnected_since, type: uint32_t, restore_value: no, initial_value: '0' }
   - { id: g_wifi_last_disc_reason, type: int, restore_value: no, initial_value: '0' }

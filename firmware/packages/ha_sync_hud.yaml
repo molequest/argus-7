@@ -408,6 +408,7 @@ text_sensor:
     on_value:
       - lambda: |-
           if (x.empty() || x == "None") {
+            id(g_wanted_album_art_url).clear();
             id(script_clear_album_art)->execute();
             return;
           }
@@ -423,6 +424,7 @@ text_sensor:
           } else if (full_url.find("/imageproxy") != std::string::npos) {
             full_url += (full_url.find('?') != std::string::npos ? "&size=128" : "?size=128");
           }
+          id(g_wanted_album_art_url) = full_url;
           if (full_url != id(g_last_album_art_url)) {
             id(script_fetch_album_art).execute(full_url);
           }

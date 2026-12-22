@@ -125,6 +125,14 @@ media_player:
                       id: set_audio_pipeline_state
                       lifecycle_state: "idle"
             - script.execute: script_rearm_wake_word
+            # Home Assistant sends the picture link only when it changes. The art was cleared at idle, or
+            # skipped because the stream started late, so ask for it again here.
+            - lambda: |-
+                const std::string &art_url = id(g_wanted_album_art_url);
+                const bool in_flight = id(g_album_art_fetching) && id(g_pending_album_art_url) == art_url;
+                if (!art_url.empty() && art_url != id(g_last_album_art_url) && !in_flight) {
+                  id(script_fetch_album_art)->execute(art_url);
+                }
             - if:
                 condition:
                   and:
