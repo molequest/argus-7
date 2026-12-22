@@ -15,6 +15,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The presence line on the diagnostics page keeps the same wording, and stays `OFFLINE` while the radar link is down.
 - Setting `Screen Sleep Delay` to `Never` no longer wakes a panel that is off.
 - The room power switches also work for rooms that use a `switch` entity.
+- `People Detected` counts one person as 1, and returns to 0 when the room is empty.
+- `Battery Level` follows every 1% step, and the other sensors no longer skip their last change.
+- A failed room sensor no longer leaves its last temperature and humidity on the screen.
+- When the light sensor fails, the diagnostics page shows the fault and the screen stays readable.
+- Long voice commands and commands in a noisy room run. Before, the panel canceled them 6 seconds after speech started.
+- The push-to-talk button ends a voice session without starting a new one, and does nothing while the panel is off.
+- The timer message clears after 10 seconds.
+- The tap that wakes the screen no longer presses the button under the finger.
+- A screen brightness set in Home Assistant stays, and turns `Auto Brightness (Lux)` off.
+- Turning the screen on from Home Assistant no longer shows a frozen dashboard.
+- The radar lines on the diagnostics page return after a lost radar link comes back.
+- The play button and song text go back to the real state when playback does not start.
+- A room tile goes back to the real state after 10 seconds when the light does not follow.
+- A panel that is off stays off when Home Assistant is offline for more than 10 minutes.
 
 ## [1.0.0] - 2026-12-21
 
