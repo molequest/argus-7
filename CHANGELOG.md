@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- The log no longer fills with `Zero reading on both 'TSL2591' sensors` warnings in a dark room.
+- The screen no longer jumps to full brightness when a dark room gives the light sensor only an infrared reading.
+- The screen no longer drops to minimum brightness when direct sunlight saturates the light sensor.
+- With Celsius selected, the temperature dials use the 10 to 32 °C range after a restart. Before, they used 0 to 100.
+- Album art returns when the same track plays again after idle, or when a stream starts late.
+- The presence line on the diagnostics page keeps the same wording, and stays `OFFLINE` while the radar link is down.
+- Setting `Screen Sleep Delay` to `Never` no longer wakes a panel that is off.
+- The room power switches also work for rooms that use a `switch` entity.
+
 ## [1.0.0] - 2026-12-21
 
 First stable release, with the redesigned dashboard.
