@@ -824,6 +824,7 @@ script:
                       action: homeassistant.turn_off
                       data:
                         entity_id: *room_light_entity
+      - script.execute: script_recheck_lights
 
   - id: dispatch_room_brightness_now
     mode: queued
@@ -841,6 +842,7 @@ script:
                 data:
                   entity_id: *room_light_entity
                   brightness_pct: !lambda "return to_string(pct);"
+      - script.execute: script_recheck_lights
 
   - id: dispatch_room_brightness
     mode: restart
@@ -894,6 +896,7 @@ script:
                 data:
                   entity_id: *room_light_entity
                   color_temp_kelvin: !lambda "return to_string(static_cast<int>(roundf(2200.0f + static_cast<float>(val) * 48.0f)));"
+      - script.execute: script_recheck_lights
 
   - id: dispatch_room_warmth
     mode: restart
@@ -967,6 +970,17 @@ script:
                       "[160, 32, 240]", "[0, 150, 255]", "[0, 230, 100]", "[255, 255, 255]"
                     };
                     return std::string((color_idx >= 0 && color_idx < 7) ? kRgb[color_idx] : "[255, 255, 255]");
+      - script.execute: script_recheck_lights
+
+  # The dispatchers above show a change at once. Go back to the real state if a light did not follow.
+  - id: script_recheck_lights
+    mode: restart
+    then:
+      - delay: 10s
+      - script.execute: sync_all_lights_ui
+      - script.execute:
+          id: sync_room_tile
+          room: !lambda "return id(g_light_detail_room);"
 
   - id: sync_room_tile
     mode: queued
@@ -1059,8 +1073,9 @@ script:
               id(g_room_has_rgb)[i] = argus::parse_ha_rgb(rgbs[i]->state, hex);
               if (id(g_room_has_rgb)[i]) id(g_room_rgb)[i] = hex;
             }
-            if (rooms[i]->has_state() && btns[i] != nullptr && lbls[i] != nullptr) {
-              const bool st = rooms[i]->state;
+            if (btns[i] != nullptr && lbls[i] != nullptr) {
+              // A room that Home Assistant never reported shows as off
+              const bool st = rooms[i]->has_state() && rooms[i]->state;
               const int pct = id(g_room_bri_pct)[i];
               argus::set_checked(btns[i], st);
               argus::set_room_state(lbls[i], st, pct);
