@@ -207,7 +207,9 @@ logger:
     binary_sensor: INFO
     homeassistant.sensor: ERROR
     ld2450: INFO
-    tsl2591.sensor: INFO
+    # The driver warns on every read in a dark room, where 0 lx is the correct value. I2C faults are
+    # errors, so they still show. argus::clean_lux handles the saturated readings.
+    tsl2591.sensor: ERROR
     light: INFO
     lvgl: INFO
     api.connection: ERROR
