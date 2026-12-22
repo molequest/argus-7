@@ -179,7 +179,9 @@ select:
             const float radar_timeout_s = id(radar_timeout_num).has_state() ? id(radar_timeout_num).state : 30.0f;
             lv_label_set_text_fmt(id(lbl_radar_timeout), "Timeout: %.0fs | Sleep: %s", radar_timeout_s, opt.c_str());
           }
-          if (opt == "Never") {
+          if (id(is_system_off)) {
+            // The new delay applies after power on. Do not wake a panel that is off.
+          } else if (opt == "Never") {
             id(screen_sleep_timer).stop();
             id(wake_screen).execute();
           } else if (!id(radar_occ).state) {
