@@ -1124,6 +1124,8 @@ script:
           condition:
             not: voice_assistant.is_running
       - script.execute: script_rearm_wake_word
+      # Counts as running until the press event of the same tap has arrived (see script_push_to_talk)
+      - delay: 400ms
 
   - id: script_va_timeout_abort
     mode: restart
@@ -1407,7 +1409,10 @@ script:
     then:
       - if:
           condition:
-            voice_assistant.is_running:
+            or:
+              - voice_assistant.is_running:
+              # The touch handler already canceled the session for this tap
+              - script.is_running: script_cancel_voice_assistant
           then:
             - script.execute: script_cancel_voice_assistant
           else:
