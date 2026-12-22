@@ -298,6 +298,29 @@ static inline float lux_to_brightness(float lux, uint8_t fail_count) {
   return std::clamp(target, kMinBr, kMaxBr);
 }
 
+// Corrects two TSL2591 readings that the driver cannot turn into lux. With no visible count but some
+// infrared, it divides by zero and returns infinity, although the room is dark. At a full ADC count
+// it returns NaN, although the light is very bright. A real sensor fault stays NaN.
+static inline float clean_lux(float lux, float full, float infrared) {
+  constexpr float kAdcFull = 36863.0f;      // 100 ms integration time
+  constexpr float kSaturatedLux = 6000.0f;  // Upper limit at medium gain
+  if (std::isinf(lux)) return 0.0f;
+  if (std::isnan(lux) && (full >= kAdcFull || infrared >= kAdcFull)) return kSaturatedLux;
+  return lux;
+}
+
+// HUD presence line. The occupancy sensor, the link check and the live diagnostics all write it.
+static inline void set_hud_presence_label(lv_obj_t *obj, bool radar_up, bool occupied, bool close) {
+  if (obj == nullptr) return;
+  const char *txt = !radar_up ? "Presence: OFFLINE"
+      : (!occupied ? "Presence: CLEAR" : (close ? "Presence: DETECTED CLOSE" : "Presence: DETECTED FAR"));
+  const lv_color_t col = lv_color_hex((!radar_up || !occupied) ? 0xEF4444U : (close ? 0xC4B5FDU : 0x4ADE80U));
+  set_text_if_changed(obj, txt);
+  if (!lv_color_eq(lv_obj_get_style_text_color(obj, LV_PART_MAIN), col)) {
+    lv_obj_set_style_text_color(obj, col, LV_PART_MAIN);
+  }
+}
+
 // HUD ambient and backlight lines. The light sensor handler, the live diagnostics and the HUD
 // refresh all write them, so the text comes from here only.
 static inline void set_hud_lux_label(lv_obj_t *obj, float lux, bool fault) {

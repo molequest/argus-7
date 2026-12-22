@@ -81,13 +81,15 @@ sensor:
       name: "Ambient Light"
       id: room_lux
       filters:
+        - lambda: "return argus::clean_lux(x, id(tsl2591_full).state, id(tsl2591_ir).state);"
         - or:
             - delta: 1.0
             - heartbeat: 30s
         - throttle: 3s
       on_raw_value:
         - lambda: |-
-            if (std::isnan(x) || x < 0.0f) {
+            const float raw_lux = argus::clean_lux(x, id(tsl2591_full).state, id(tsl2591_ir).state);
+            if (std::isnan(raw_lux) || raw_lux < 0.0f) {
               if (id(g_lux_fail_count) < 255U) id(g_lux_fail_count)++;
             } else {
               static bool s_lux_initialized = false;
@@ -97,21 +99,21 @@ sensor:
               if (!s_lux_initialized) {
                 s_lux_initialized = true;
                 s_dark_confirm = 0U;
-                id(g_smoothed_lux) = x;
-              } else if (x < old_lux) {
+                id(g_smoothed_lux) = raw_lux;
+              } else if (raw_lux < old_lux) {
                 constexpr float kAlphaDown = 0.80f;
-                if (x < (old_lux * 0.40f) || x < 1.5f) {
+                if (raw_lux < (old_lux * 0.40f) || raw_lux < 1.5f) {
                   if (s_dark_confirm < 255U) s_dark_confirm++;
                   id(g_smoothed_lux) = (s_dark_confirm >= 2U)
-                      ? x : ((kAlphaDown * x) + ((1.0f - kAlphaDown) * old_lux));
+                      ? raw_lux : ((kAlphaDown * raw_lux) + ((1.0f - kAlphaDown) * old_lux));
                 } else {
                   s_dark_confirm = 0U;
-                  id(g_smoothed_lux) = (kAlphaDown * x) + ((1.0f - kAlphaDown) * old_lux);
+                  id(g_smoothed_lux) = (kAlphaDown * raw_lux) + ((1.0f - kAlphaDown) * old_lux);
                 }
               } else {
                 s_dark_confirm = 0U;
                 constexpr float kAlphaUp = 0.85f;
-                id(g_smoothed_lux) = (kAlphaUp * x) + ((1.0f - kAlphaUp) * old_lux);
+                id(g_smoothed_lux) = (kAlphaUp * raw_lux) + ((1.0f - kAlphaUp) * old_lux);
               }
               if (id(g_smoothed_lux) < 0.0f) id(g_smoothed_lux) = 0.0f;
             }
