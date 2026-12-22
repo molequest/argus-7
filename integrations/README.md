@@ -51,6 +51,8 @@ Home Assistant's built-in sentences handle one room or one device, for example "
 - `play_music` picks the speaker and runs the resolver. The resolver turns the spoken name into an artist, album, playlist or track in Music Assistant. "Music" or "my music" shuffles the whole library.
 - `play_music_worker` then starts playback in the background.
 - When a voice command started the request, the worker waits up to 12 seconds for playback. If nothing plays, the satellite says "Sorry, *name* did not start playing."
+- After one requested song, similar songs follow until the music is stopped. The song itself always plays first. A release with up to 4 songs counts as one song, unless the request says "album".
+- Similar songs need a music provider in Music Assistant that supports them. Without one, other songs of the artist follow, if the library has any. Tested with Home Assistant `2026.12` and Music Assistant `2.10`.
 - `control_music` handles pause, resume, next, previous, volume and mute. It returns a status, so a missing player, an unsupported command or a volume that did not change gets a spoken reply.
 - Volume is limited to 0 to 100%. "Volume up" and "volume down" change it by 10 points, or by the number in "by 20".
 

@@ -289,6 +289,7 @@ play_music:
               artist: "{{ res_json.artist | default('') }}"
               mode: "{{ res_json.mode | default(resolved_mode) }}"
               media_type: "{{ res_json.media_type | default(resolved_media_type) }}"
+              asked_type: "{{ resolved_media_type }}"
               radio_mode: "{{ radio_mode | default(false) }}"
               from_assist: "{{ from_assist | default(false) }}"
     - stop: "Resolution completed"
@@ -339,6 +340,11 @@ play_music_worker:
           options: ["play", "shuffle"]
     media_type:
       description: "Optional media type hint: 'artist', 'album', 'track', or 'playlist'"
+      required: false
+      selector:
+        text: {}
+    asked_type:
+      description: "Media type that the request named. Empty when it named none, as in 'play Magnolia'"
       required: false
       selector:
         text: {}
@@ -393,15 +399,13 @@ play_music_worker:
         - condition: template
           value_template: "{{ states(target_entity) not in ['unavailable', 'unknown'] }}"
       then:
-        - action: media_player.shuffle_set
-          continue_on_error: true
-          target:
-            entity_id: "{{ target_entity }}"
-          data:
-            shuffle: "{{ mode == 'shuffle' }}"
         - variables:
             has_type: "{{ media_type is defined and media_type not in ['', 'auto', 'none', 'null'] }}"
             has_artist: "{{ artist is defined and artist not in ['', 'none', 'null'] }}"
+            # A mix leaves out a song that was played recently, so one song never starts as a mix
+            start_mix: "{{ radio_mode | default(false) | bool(false) and media_type | default('') != 'track' }}"
+        # Shuffle is part of the request. Music Assistant plays an album in order without it, and it
+        # refuses a separate shuffle command while an endless mix plays.
         - choose:
             - conditions:
                 - condition: template
@@ -416,7 +420,8 @@ play_music_worker:
                     media_type: "{{ media_type }}"
                     artist: "{{ artist }}"
                     enqueue: "replace"
-                    radio_mode: "{{ radio_mode | default(media_type == 'track') }}"
+                    shuffle: "{{ mode == 'shuffle' }}"
+                    radio_mode: "{{ start_mix }}"
             - conditions:
                 - condition: template
                   value_template: "{{ has_type }}"
@@ -429,7 +434,8 @@ play_music_worker:
                     media_id: "{{ media_id | default(query) }}"
                     media_type: "{{ media_type }}"
                     enqueue: "replace"
-                    radio_mode: "{{ radio_mode | default(media_type == 'track') }}"
+                    shuffle: "{{ mode == 'shuffle' }}"
+                    radio_mode: "{{ start_mix }}"
           default:
             - action: music_assistant.play_media
               continue_on_error: true
@@ -438,7 +444,8 @@ play_music_worker:
               data:
                 media_id: "{{ media_id | default(query) }}"
                 enqueue: "replace"
-                radio_mode: "{{ radio_mode | default(false) }}"
+                shuffle: "{{ mode == 'shuffle' }}"
+                radio_mode: "{{ start_mix }}"
         # The voice reply ("Now playing ...") was sent before playback. When nothing plays,
         # say so on the satellite that heard the request, so a failure is not silent.
         - if:
@@ -463,6 +470,47 @@ play_music_worker:
                   data:
                     message: "Sorry, {{ resolved_name | default(query) }} did not start playing."
                     preannounce: false
+        # One requested song goes on with similar songs. The queue decides what "one song" is, because
+        # many singles are albums with one song. A release with up to 4 songs counts too, unless the
+        # request said "album". The song starts alone, so it always plays first. Endless mixes then
+        # take the rest of the queue. If they fail, the music stops after the song.
+        # Keep the queue lookup after playback. Invalid queue data stops a script here, even with
+        # continue_on_error, and before playback it would stop the request.
+        - wait_template: "{{ is_state(target_entity, 'playing') }}"
+          timeout: 12
+          continue_on_timeout: true
+        - delay: 1
+        - action: music_assistant.get_queue
+          continue_on_error: true
+          target:
+            entity_id: "{{ target_entity }}"
+          response_variable: queue_now
+        - variables:
+            # Two mixes, or an empty list when the queue is longer or nothing plays. The mix of the
+            # artist counts three times, because the mix of the song drifts to other styles. The mix
+            # of the song keeps the music going when the library has only one song of the artist.
+            mixes: >-
+              {% set queue = (queue_now | default({})).get(target_entity) or {} %}
+              {% set song = (queue.get('current_item') or {}).get('media_item') or {} %}
+              {% set uri = song.get('uri') or '' %}
+              {% set by = ((song.get('artists') or [{}])[0] or {}).get('uri') or '' %}
+              {% set most = 4 if media_type | default('') == 'album' and asked_type | default('album') == '' else 1 %}
+              {% set started = states(target_entity) in ['playing', 'paused'] %}
+              {% set one_song = '://track/' in uri and queue.get('items', 0) <= most %}
+              {% set mix = 'radio_playlist://playlist/' %}
+              {{ ([mix ~ by] * 3 if '://artist/' in by else []) + [mix ~ uri] if started and one_song else [] }}
+        - if:
+            - condition: template
+              value_template: "{{ mixes | length > 0 }}"
+          then:
+            - action: music_assistant.play_media
+              continue_on_error: true
+              target:
+                entity_id: "{{ target_entity }}"
+              data:
+                media_id: "{{ mixes }}"
+                media_type: "playlist"
+                enqueue: "add"
 
 control_music:
   alias: "Control Music"

@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- After one requested song, similar songs follow until the music is stopped. The song itself always plays first.
+
 ### Fixed
 - The log no longer fills with `Zero reading on both 'TSL2591' sensors` warnings in a dark room.
 - The screen no longer jumps to full brightness when a dark room gives the light sensor only an infrared reading.
@@ -29,6 +32,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The play button and song text go back to the real state when playback does not start.
 - A room tile goes back to the real state after 10 seconds when the light does not follow.
 - A panel that is off stays off when Home Assistant is offline for more than 10 minutes.
+- "Shuffle the album" shuffles the album. Before, it played in order.
+- Voice requests with the full name of Playboi Carti, Kanye West, or Chief Keef find the song. Before, they could play the artist.
 
 ## [1.0.0] - 2026-12-21
 

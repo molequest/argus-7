@@ -75,9 +75,9 @@ PHONETIC_REPLACEMENTS: tuple[tuple[str, str], ...] = (
         "$uicideboy$",
     ),
     (r"\b(a\s*(?:money\s*signs?|dollar\s*signs?|\$)\s*a\s*p\s*rocky|asap\s*rocky)\b", "a$ap rocky"),
-    (r"\b(carti)\b", "playboi carti"),
-    (r"\b(kanye)\b", "kanye west"),
-    (r"\b(keef)\b", "chief keef"),
+    (r"\b(?:playbo[iy]\s+)?carti\b", "playboi carti"),
+    (r"\bkanye(?:\s+west)?\b", "kanye west"),
+    (r"\b(?:chief\s+)?keef\b", "chief keef"),
 )
 
 _RE_PLACE_NO: re.Pattern[str] = re.compile(r"^place\s+no\s+", re.IGNORECASE)
