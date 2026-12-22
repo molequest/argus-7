@@ -805,8 +805,9 @@ script:
                                          id(room4_toggle), id(room5_toggle), id(room6_toggle)};
                     return (btns[room - 1] != nullptr) && lv_obj_has_state(btns[room - 1], LV_STATE_CHECKED);
                 then:
+                  # homeassistant.turn_on and turn_off also work for a room that uses a switch entity
                   - homeassistant.action:
-                      action: light.turn_on
+                      action: homeassistant.turn_on
                       data:
                         entity_id: &room_light_entity !lambda |-
                           static constexpr const char *kRooms[6] = {
@@ -816,7 +817,7 @@ script:
                           return (room >= 1 && room <= 6) ? std::string(kRooms[room - 1]) : std::string("");
                 else:
                   - homeassistant.action:
-                      action: light.turn_off
+                      action: homeassistant.turn_off
                       data:
                         entity_id: *room_light_entity
 
