@@ -39,3 +39,12 @@ mypy --strict tools/ integrations/homeassistant/scripts/sync_mass_dsp.py
 1. Create a focused branch from `main`.
 2. Verify that all checks above pass without errors or new warnings.
 3. Open a pull request describing the change, affected files, and whether it was tested on hardware.
+
+## Commit Messages
+
+Use `type(scope): summary` for commits and pull request titles, for example `fix(voice): long answers no longer go silent before they finish`.
+
+- **Types:** `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `ci`, `build`, `chore`, `style`, `security`, and `revert`.
+- **Scope:** optional. Use the area, such as `ui`, `voice`, `climate`, `music`, `power`, `network`, or `tools`.
+- **Summary:** 72 characters or fewer, starting with a lowercase letter, with no final period. Describe the result, not the files.
+- Keep one logical change in each commit. Add a body when the reason is not obvious.
