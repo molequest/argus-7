@@ -384,7 +384,7 @@ script:
           }
 
           float disp_act = NAN;
-          if (id(room_temp).has_state() && !std::isnan(id(room_temp).state) && id(g_temp_fail_count) < 3U) {
+          if (id(room_temp).has_state() && !std::isnan(id(room_temp).state)) {
             const float tc = id(room_temp).state;
             disp_act = is_f ? ((tc * 1.8f) + 32.0f) : tc;
           } else if (id(ha_climate_current_temp).has_state() && !std::isnan(id(ha_climate_current_temp).state)) {
@@ -408,7 +408,7 @@ script:
             argus::set_text_if_changed(id(lbl_temp), is_f ? "Temp: --.- F" : "Temp: --.- C");
           }
 
-          if (id(room_hum).has_state() && !std::isnan(id(room_hum).state) && id(g_hum_fail_count) < 3U) {
+          if (id(room_hum).has_state() && !std::isnan(id(room_hum).state)) {
             const float hum = id(room_hum).state;
             const int arc_hum = std::clamp(static_cast<int>(hum), 0, 100);
             if (arc_hum != s_last_hum_arc) {

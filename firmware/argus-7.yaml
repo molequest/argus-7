@@ -516,8 +516,6 @@ globals:
   - { id: g_smoothed_lux, type: float, restore_value: no, initial_value: '20.0' }
   - { id: g_auto_brightness_target, type: float, restore_value: no, initial_value: '0.50' }
   - { id: g_last_bl_change_ms, type: uint32_t, restore_value: no, initial_value: '0' }
-  - { id: g_temp_fail_count, type: uint8_t, restore_value: no, initial_value: '0' }
-  - { id: g_hum_fail_count, type: uint8_t, restore_value: no, initial_value: '0' }
   - { id: g_radar_online, type: bool, restore_value: no, initial_value: 'true' }
   - { id: g_target_temp_f, type: float, restore_value: yes, initial_value: '70.0' }
   # Thermostat target set on the panel, in the display unit, and when the screen stops holding it

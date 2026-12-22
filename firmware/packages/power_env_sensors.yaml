@@ -18,14 +18,10 @@ sensor:
             send_first_at: 1
         - offset: -0.89
         - round: 1
+        # The driver sends nothing after a failed read, so a missing reading means a failed sensor
+        - timeout: 2min
         - delta: 0.15
       on_value:
-        - lambda: |-
-            if (std::isnan(x)) {
-              if (id(g_temp_fail_count) < 255U) id(g_temp_fail_count)++;
-            } else {
-              id(g_temp_fail_count) = 0U;
-            }
         - script.execute: script_refresh_temp_ui
     humidity:
       name: "Room Humidity"
@@ -39,14 +35,10 @@ sensor:
         - offset: -16.5
         - clamp: { min_value: 0.0, max_value: 100.0 }
         - round: 1
+        # After clamp, which would turn NaN into 0
+        - timeout: 2min
         - delta: 1.0
       on_value:
-        - lambda: |-
-            if (std::isnan(x)) {
-              if (id(g_hum_fail_count) < 255U) id(g_hum_fail_count)++;
-            } else {
-              id(g_hum_fail_count) = 0U;
-            }
         - script.execute: script_refresh_temp_ui
 
   - platform: tsl2591
