@@ -12,14 +12,12 @@ ld2450:
 sensor:
   - platform: ld2450
     ld2450_id: ld2450_hub
+    # No delta filter here. "delta: 1.0" passes only changes above 1, so one person stayed at 0.
     target_count:
       name: "People Detected"
       icon: "mdi:account-multiple"
       id: radar_target_count
       accuracy_decimals: 0
-      filters:
-        - delta: 1.0
-        - throttle: 2s
     still_target_count:
       name: "Radar Still Target Count"
       id: radar_still_target_count
