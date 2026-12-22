@@ -657,19 +657,14 @@ script:
               - lambda: "return !id(is_system_off) && id(page_hud)->is_showing();"
           then:
             - lambda: |-
-                static std::string s_occ_txt, s_tgt_txt, s_t1_txt, s_t2_txt, s_t3_txt, s_to_txt;
+                static std::string s_tgt_txt, s_t1_txt, s_t2_txt, s_t3_txt, s_to_txt;
                 static std::string s_opt_txt, s_gain_txt, s_pwr_txt;
-                static uint32_t s_occ_hex = 0, s_pwr_hex = 0;
+                static uint32_t s_pwr_hex = 0;
 
                 argus::set_hud_memory_labels(id(lbl_sys_heap), id(lbl_sys_psram));
 
                 const bool radar_up = id(g_radar_online);
-                const bool occupied = id(radar_occ).state;
-                const bool close = id(radar_close_interaction).state;
-                const std::string occ_str = !radar_up ? "Presence: OFFLINE"
-                    : (!occupied ? "Presence: CLEAR" : (close ? "Presence: DETECTED CLOSE" : "Presence: DETECTED FAR"));
-                const uint32_t occ_col = !radar_up ? 0xEF4444U : (close ? 0xC4B5FDU : (occupied ? 0x4ADE80U : 0xEF4444U));
-                argus::set_label_cached(id(lbl_occ), s_occ_txt, s_occ_hex, occ_str, occ_col);
+                argus::set_hud_presence_label(id(lbl_occ), radar_up, id(radar_occ).state, id(radar_close_interaction).state);
 
                 if (!radar_up) {
                   argus::set_text_cached(id(lbl_radar_targets), s_tgt_txt, "Targets: OFFLINE");
