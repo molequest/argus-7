@@ -1403,6 +1403,12 @@ script:
       - lambda: |-
           argus::set_label(id(lbl_va_status), "Timer Finished!", 0x4ADE80U);
           argus::set_label(id(lbl_va_banner), "TIMER FINISHED!", 0x4ADE80U);
+      - delay: 10s
+      - if:
+          condition:
+            not: voice_assistant.is_running
+          then:
+            - script.execute: script_va_set_idle_ui
 
   - id: script_push_to_talk
     mode: restart
