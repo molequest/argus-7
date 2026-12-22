@@ -6,23 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-21
+
+First stable release, with the redesigned dashboard.
+
 ### Added
-- `Microphone` switch in `SETTINGS` and Home Assistant. Off keeps the mic muted, stops the wake word and push-to-talk, dims the `Wake Word` switch, and shows a red microphone-off icon on the push-to-talk button.
-- Today's high and low as the last weather detail row (`weather_high_entity`, `weather_low_entity`).
+- Dashboard with four tabs (`HOME`, `LIGHTS`, `CLIMATE`, `SETTINGS`) in a dark charcoal and lavender theme, with `128x128` album art and a `46 px` bottom dock.
+- `HOME` weather card with the condition, "feels like", detail rows, and today's high and low (`weather_high_entity`, `weather_low_entity`).
+- `LIGHTS` page with six room tiles that follow Home Assistant: power, brightness, color, warmth, and presets. Lit tiles get a lavender border.
+- `CLIMATE` page with a thermostat dial, `-` and `+` steppers, `MODE`, and `QUICK SET` targets (`67°F`/`70°F`/`72°F` or `19°C`/`21°C`/`22°C`).
+- `Microphone` switch in `SETTINGS` and Home Assistant. Off keeps the mic muted, stops the wake word and push-to-talk, and shows a red microphone-off icon.
+- Diagnostics page with six cards in a purple terminal theme.
+- Local voice commands for up to three rooms at once (`LightAreas`), the thermostat (`ThermostatControl`), music, and genre mixes.
+- Static UI check (`tools/ui_check.py`) for widget bounds, unique IDs, `36 px` touch targets, glyph coverage, and label widths.
+- Weekly workflow that compiles the firmware with the stable and beta ESPHome releases.
+- Community templates, `CONTRIBUTING.md`, `SECURITY.md`, and Dependabot configuration.
 
 ### Changed
-- Build with ESPHome `2026.12` and its default ESP-IDF `6.1.1`. The modified `ld2450` and `micro_wake_word` components now start from the ESPHome `2026.12.1` versions. See `firmware/README.md` for the Argus-7 changes.
-- The weather icon and temperature are centered, with the condition and "feels like" centered below them.
-- `CLIMATE`: the dial takes the left half, with the steppers in its open bottom. `MODE` and `QUICK SET` sections take the right half. The status line takes the dial color.
-- One secondary button style (dark fill, grey border, lavender when active) across all tabs. Lit `LIGHTS` tiles get a lavender border.
-- Every slider has a 28 px track. The slider and `CLIMATE` dial knobs are 44 px, and grow to 56 px with a lavender ring while pressed, so they show around a finger.
-- `LIGHTS`: the brightness text sits left of its slider.
-- `SETTINGS`: Display and Audio rows share one spacing, and the Speaker and Wake Word icons are gone. The read-only `HOME` dials have no knob.
+- Build with ESPHome `2026.12` and its default ESP-IDF `6.1.1`. The modified `ld2450` and `micro_wake_word` components start from the ESPHome `2026.12.1` versions. See `firmware/README.md` for the Argus-7 changes.
+- Every slider has a 28 px track. The slider and `CLIMATE` dial knobs are 44 px, and grow to 56 px with a lavender ring while pressed.
+- One secondary button style across all tabs: dark fill, grey border, and lavender when active.
+- Up to `6` native API connections and `12` lwIP sockets, for Home Assistant and log viewers at the same time.
 - The panel waits for ESPHome's `on_client_synced` instead of a fixed 500 ms after Home Assistant connects.
 - Wi-Fi roaming scans are off (`post_connect_roaming: false`), because they can interrupt audio. Turn them on in a home with several access points.
-- A weekly workflow compiles the firmware with the stable and beta ESPHome releases.
 
 ### Fixed
+- Room brightness sliders empty when the lights are off.
 - The battery icon follows the USB cable within seconds, and no longer flips between USB and battery while plugged in.
 - The battery percentage no longer stops near 86% on USB or rises after the cable is unplugged.
 - Long spoken answers no longer go silent about 12 s after Home Assistant finishes the command.
@@ -32,25 +41,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The diagnostics page shows the microphone as off after a reconnect, a restart, or a `Wake Word` change.
 
 ### Removed
-- Removed the room temperature and humidity card from the `CLIMATE` tab and the `ROOM` header from the `HOME` room card.
-
-## [1.0.0] - 2026-12-15
-
-### Added
-- Split `CLIMATE` screen into dedicated room sensor and house thermostat cards with state-driven dial colors and quick-target presets (`67°F`/`70°F`/`72°F`, auto-converting to `19°C`/`21°C`/`22°C`).
-- Live Home Assistant state synchronization for all six `LIGHTS` tiles, covering power state, brightness sliders, RGB color swatches/tints, warmth slider, and active color presets.
-- Multi-room voice intents (`LightAreas`, up to three rooms), thermostat voice control (`ThermostatControl`), and Music Assistant fuzzy catalog resolver.
-- Automated UI static analyzer (`tools/ui_check.py`) checking widget bounds, unique IDs, `36 px` touch targets, font glyph coverage, and rendered label widths.
-- GitHub community templates, `CONTRIBUTING.md`, `SECURITY.md`, and Dependabot configuration.
-
-### Changed
-- Redesigned dashboard (`HOME`, `LIGHTS`, `CLIMATE`, `SETTINGS`) with a dark charcoal and muted lavender palette, `13 px` margins, enlarged `128x128` album art, expanded weather details, and a unified `46 px` bottom dock.
-- Restyled `DIAGNOSTICS` (`page_hud`) with a six-card purple terminal layout and stripped redundant brackets/parentheses from telemetry labels.
-- Raised ESPHome native API `max_connections` to `6` and `CONFIG_LWIP_MAX_SOCKETS` to `12` for concurrent Home Assistant and log viewer sessions.
-- Consolidated `firmware/` packages, removed unused assets and legacy WireGuard/hotspot fallback paths, and updated `micro_wake_word` for ESPHome `2026.11`.
-
-### Removed
-- Removed the `HOUSE` temperature section from the `CLIMATE` tab and dropped the unused `comfortaa_40` font.
+- The room and house temperature sections of the `CLIMATE` tab. Room temperature and humidity are on `HOME`.
+- The WireGuard and hotspot fallback paths, unused assets, and the `comfortaa_40` font.
 
 [Unreleased]: https://github.com/molequest/argus-7/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/molequest/argus-7/releases/tag/v1.0.0
