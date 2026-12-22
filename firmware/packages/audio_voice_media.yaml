@@ -275,18 +275,15 @@ voice_assistant:
         id(va_allow_speech) = true;
         id(g_va_feedback_handled) = false;
         id(g_va_completion_chime_fired) = false;
-    - script.execute: va_listen_watchdog
+    - script.execute: { id: va_listen_watchdog, speaking: false }
 
   on_stt_vad_start:
-    - script.execute: va_listen_watchdog
+    - script.execute: { id: va_listen_watchdog, speaking: true }
     - lambda: 'argus::set_label(id(lbl_va_banner), "RECEIVING SPEECH...", 0x4ADE80U);'
 
   on_stt_vad_end:
     - script.stop: va_listen_watchdog
-    - script.execute: va_process_watchdog
-    - lambda: |-
-        argus::set_label(id(lbl_va_status), "State: Processing...", 0xE5C07BU);
-        argus::set_label(id(lbl_va_banner), "PROCESSING...", 0xE5C07BU);
+    - script.execute: script_va_processing
 
   on_stt_end:
     - script.stop: va_listen_watchdog
@@ -1170,16 +1167,34 @@ script:
                 then:
                   - script.execute: script_va_set_idle_ui
 
-  - id: va_listen_watchdog
+  - id: script_va_processing
     mode: restart
     then:
+      - script.execute: va_process_watchdog
+      - lambda: |-
+          argus::set_label(id(lbl_va_status), "State: Processing...", 0xE5C07BU);
+          argus::set_label(id(lbl_va_banner), "PROCESSING...", 0xE5C07BU);
+
+  # Waits for speech to start, then for the command to end. Noise can hide that end from Home Assistant,
+  # so the panel closes the recording itself and the command still runs. A stop would discard it.
+  - id: va_listen_watchdog
+    mode: restart
+    parameters:
+      speaking: bool
+    then:
       - delay: !lambda |-
+          if (speaking) return 10000U;
           const float timeout_s = id(num_va_listen_timeout).has_state() ? id(num_va_listen_timeout).state : 6.0f;
           return static_cast<uint32_t>(std::clamp(timeout_s, 4.0f, 15.0f) * 1000.0f);
-      - script.execute:
-          id: script_va_timeout_abort
-          status_text: "Voice: Timed Out"
-          banner_text: "Voice: Listen Timed Out"
+      - lambda: |-
+          esphome::api::VoiceAssistantAudio end_of_audio;
+          end_of_audio.end = true;
+          esphome::api::APIConnection *client = id(va).get_api_connection();
+          if (speaking && client != nullptr && client->send_message(end_of_audio)) {
+            id(script_va_processing)->execute();
+          } else {
+            id(script_va_timeout_abort)->execute("Voice: Timed Out", "Voice: Listen Timed Out");
+          }
 
   - id: va_process_watchdog
     mode: restart
