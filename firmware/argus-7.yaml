@@ -455,6 +455,9 @@ touchscreen:
       mirror_x: false
       mirror_y: false
     on_touch:
+      # The tap that wakes a dark screen must not press the button under the finger
+      - lambda: |-
+          if (id(is_system_off) || !id(display_backlight).current_values.is_on()) lv_indev_enable(nullptr, false);
       - if:
           condition:
             lambda: "return id(is_system_off);"
@@ -482,6 +485,8 @@ touchscreen:
                   binary_sensor.is_off: radar_occ
                 then:
                   - script.execute: screen_sleep_timer
+    on_release:
+      - lambda: "lv_indev_enable(nullptr, true);"
 
 globals:
   - { id: g_ww_onsets_seen, type: uint32_t, restore_value: no, initial_value: '0' }
