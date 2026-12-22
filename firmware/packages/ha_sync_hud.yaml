@@ -586,7 +586,8 @@ interval:
                 if (elapsed_ms >= 600000U) {
                   const bool vacant = !id(radar_occ).state;
                   const bool screen_off = !id(display_backlight).remote_values.is_on();
-                  if (vacant && screen_off) {
+                  // A restart would turn a panel that is off back on
+                  if (vacant && screen_off && !id(is_system_off)) {
                     ESP_LOGE("watchdog", "Native API offline >10m while vacant and screen off. Restarting.");
                     delay(200);
                     esp_restart();
