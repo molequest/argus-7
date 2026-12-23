@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The screen no longer drops to minimum brightness when direct sunlight saturates the light sensor.
 - With Celsius selected, the temperature dials use the 10 to 32 °C range after a restart. Before, they used 0 to 100.
 - Album covers load with Music Assistant 2.10, which refuses the picture size that the panel asked for before.
+- The music card shows a music note when a song has no cover. Before, it showed a skateboarder.
+- A new song writes fewer lines to the log, so that reading the log does not slow the panel down.
 - Album art returns when the same track plays again after idle, or when a stream starts late.
 - The presence line on the diagnostics page keeps the same wording, and stays `OFFLINE` while the radar link is down.
 - Setting `Screen Sleep Delay` to `Never` no longer wakes a panel that is off.
@@ -23,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `Battery Level` follows every 1% step, and the other sensors no longer skip their last change.
 - A failed room sensor no longer leaves its last temperature and humidity on the screen.
 - When the light sensor fails, the diagnostics page shows the fault and the screen stays readable.
+- The wake word no longer starts twice, or while a voice command is starting.
 - Long voice commands and commands in a noisy room run. Before, the panel canceled them 6 seconds after speech started.
 - The push-to-talk button ends a voice session without starting a new one, and does nothing while the panel is off.
 - The timer message clears after 10 seconds.

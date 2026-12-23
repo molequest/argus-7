@@ -143,16 +143,7 @@ esphome:
             }
         - script.execute: script_set_radar_multi_target
         - delay: 500ms
-        - if:
-            condition:
-              and:
-                - switch.is_on: sw_wake_word
-                - switch.is_on: sw_microphone
-                - api.connected:
-                - not: voice_assistant.is_running
-                - not: micro_wake_word.is_running
-            then:
-              - micro_wake_word.start:
+        - script.execute: script_rearm_wake_word
         - if:
             condition:
               api.connected:
@@ -213,6 +204,10 @@ logger:
     light: INFO
     lvgl: INFO
     api.connection: ERROR
+    # Sending one debug line takes about 7 ms while music plays. These two wrote six lines for each new
+    # song in one step, so the step was slow whenever somebody read the log.
+    homeassistant.text_sensor: INFO
+    script: INFO
 
 api:
   encryption:

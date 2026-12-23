@@ -376,7 +376,7 @@ widgets:
                         - label:
                             id: lblAlbumDefaultIcon
                             align: CENTER
-                            text: "\U000F0501"
+                            text: "\U000F0387"
                             text_font: mdi_icons_30
                             text_color: 0xE5C07B
                             clickable: false

@@ -762,15 +762,20 @@ interval:
               - lambda: "return !id(is_system_off) && !id(g_album_art_fetching);"
               - api.connected:
               - not: voice_assistant.is_running
+              - not:
+                  script.is_running: script_start_va_session
               - not: micro_wake_word.is_running
           then:
-            - micro_wake_word.start:
+            - script.execute: script_rearm_wake_word
             - script.execute: script_va_set_idle_ui
 
 script:
+  # The only place that starts the wake word. is_running changes one pass after the start, so two triggers in
+  # the same pass would start it twice. The delay merges them.
   - id: script_rearm_wake_word
     mode: restart
     then:
+      - delay: 20ms
       - if:
           condition:
             and:
@@ -779,6 +784,9 @@ script:
               - lambda: "return !id(is_system_off) && !id(g_album_art_fetching);"
               - api.connected:
               - not: voice_assistant.is_running
+              # The wake chime plays before the voice assistant runs
+              - not:
+                  script.is_running: script_start_va_session
               - not: micro_wake_word.is_running
           then:
             - micro_wake_word.start:

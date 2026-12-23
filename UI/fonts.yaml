@@ -129,7 +129,7 @@
   glyphs:
     - "\U000F0581"  # Volume Off / Mute Speaker
     - "\U000F036D"  # Microphone Off / Mute Mic
-    - "\U000F0501"  # Music Note
+    - "\U000F0387"  # Music Note
     - "\U000F036C"  # Microphone (push-to-talk button)
     - "\U000F040A"  # Play
     - "\U000F03E4"  # Pause
